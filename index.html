@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>嵌入式面试项目分析</title>
+<meta name="description" content="嵌入式项目面试复盘：硬件选型、功能业务流程、职责边界与设计取舍。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <nav class="nav">
+    <a href="index.html" class="nav-brand">嵌入式面试项目分析</a>
+    <div class="nav-links">
+      <a href="index.html" class="active">首页</a>
+      <a href="projects.html">项目</a>
+      <a href="projects/w1-band.html">智能手环 W1</a>
+    </div>
+  </nav>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="container">
+      <div class="hero-eyebrow">Embedded Interview Notes</div>
+      <h1>把做过的项目，讲成一条能被追问的链路</h1>
+      <p>
+        每个项目拆成四层：硬件为什么这样选、功能流程怎么跑、我负责到哪一步、边界在哪。
+        不堆术语，只讲清楚「谁触发、谁检测、怎么判定、异常怎么退」。
+      </p>
+      <div class="hero-actions">
+        <a href="projects.html" class="btn btn-primary">浏览项目 →</a>
+        <a href="projects/w1-band.html" class="btn btn-ghost">直接看智能手环 W1</a>
+      </div>
+    </div>
+  </section>
+
+  <div class="container">
+    <div class="stats">
+      <div class="stat">
+        <div class="stat-value">3</div>
+        <div class="stat-label">消费电子项目</div>
+      </div>
+      <div class="stat">
+        <div class="stat-value">18</div>
+        <div class="stat-label">功能业务流程</div>
+      </div>
+      <div class="stat">
+        <div class="stat-value">10</div>
+        <div class="stat-label">硬件选型分支</div>
+      </div>
+      <div class="stat">
+        <div class="stat-value">7 天</div>
+        <div class="stat-label">手环续航目标</div>
+      </div>
+    </div>
+  </div>
+
+  <section class="section">
+    <div class="container">
+      <div class="section-head">
+        <h2>项目</h2>
+        <p>点击进入详情，含硬件清单与逐条功能流程</p>
+      </div>
+      <div class="project-grid">
+
+        <a class="project-card" href="projects/w1-band.html">
+          <div class="project-card-top">
+            <div class="project-icon">⌚</div>
+            <div>
+              <h3 class="project-name">智能手环 W1</h3>
+              <div class="project-meta">2026.09 – 2026.11 · 约 3 个月</div>
+            </div>
+          </div>
+          <p class="project-desc">
+            面向日常健康与轻运动的单色屏手环。核心矛盾是 200 mAh 小电池下的续航、
+            BLE 连接稳定性与 OTA 不砖机。
+          </p>
+          <div class="project-tags">
+            <span class="tag tag-accent">CH582M</span>
+            <span class="tag">MAX30102</span>
+            <span class="tag">MPU6050</span>
+            <span class="tag">BLE</span>
+            <span class="tag">OTA</span>
+            <span class="tag">低功耗</span>
+          </div>
+        </a>
+
+        <div class="project-card is-placeholder">
+          <div class="project-card-top">
+            <div class="project-icon">🍳</div>
+            <div>
+              <h3 class="project-name">智能料理机 G3</h3>
+              <div class="project-meta">2026.01 – 2026.07 · 约 5 个月</div>
+            </div>
+          </div>
+          <p class="project-desc">
+            4.5 L 家用智能炒菜机，自动控温、翻炒、按重量投料与安全保护。
+          </p>
+          <div class="project-tags">
+            <span class="tag">SWM32SRET6</span>
+            <span class="tag">HX711</span>
+            <span class="tag">ESP32-C3</span>
+            <span class="tag">待整理</span>
+          </div>
+        </div>
+
+        <div class="project-card is-placeholder">
+          <div class="project-card-top">
+            <div class="project-icon">🌀</div>
+            <div>
+              <h3 class="project-name">小型滚筒洗衣机 Z5</h3>
+              <div class="project-meta">2025.06 – 2025.10 · 约 5 个月</div>
+            </div>
+          </div>
+          <p class="project-desc">
+            面向小件衣物的小型滚筒洗衣机，BLDC 驱动、洗涤流程与门锁水位保护。
+          </p>
+          <div class="project-tags">
+            <span class="tag">LKS32MC08x</span>
+            <span class="tag">BLDC</span>
+            <span class="tag">门锁互锁</span>
+            <span class="tag">待整理</span>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <span>嵌入式面试项目分析 · 面试复盘用</span>
+    <span><a href="https://github.com/cueeuc/Embedded-interview-projects-analysis" target="_blank" rel="noopener">GitHub 仓库 ↗</a></span>
+  </div>
+</footer>
+
+</body>
+</html>

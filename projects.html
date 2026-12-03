@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>项目列表 · 嵌入式面试项目分析</title>
+<meta name="description" content="消费电子嵌入式项目复盘列表：智能手环 W1、智能料理机 G3、小型滚筒洗衣机 Z5。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <nav class="nav">
+    <a href="index.html" class="nav-brand">嵌入式面试项目分析</a>
+    <div class="nav-links">
+      <a href="index.html">首页</a>
+      <a href="projects.html" class="active">项目</a>
+      <a href="projects/w1-band.html">智能手环 W1</a>
+    </div>
+  </nav>
+</header>
+
+<main>
+  <section class="article-header">
+    <div class="container-narrow">
+      <div class="breadcrumb">
+        <a href="index.html">首页</a> <span>/</span> <span>项目</span>
+      </div>
+      <h1>项目列表</h1>
+      <p style="color:var(--text-secondary);margin:0;font-size:16px;">
+        按时间倒序。已整理的项目可直接进入详情，未整理的先保留占位。
+      </p>
+    </div>
+  </section>
+
+  <div class="container-narrow" style="padding-bottom:80px;">
+    <div class="project-grid">
+
+      <a class="project-card" href="projects/w1-band.html">
+        <div class="project-card-top">
+          <div class="project-icon">⌚</div>
+          <div>
+            <h3 class="project-name">智能手环 W1</h3>
+            <div class="project-meta">2026.09 – 2026.11 · 约 3 个月 · 已整理</div>
+          </div>
+        </div>
+        <p class="project-desc">
+          面向日常健康与轻运动的单色屏手环。核心矛盾是 200 mAh 小电池下的续航、
+          BLE 连接稳定性与 OTA 不砖机。
+        </p>
+        <div class="project-tags">
+          <span class="tag tag-accent">CH582M</span>
+          <span class="tag">MAX30102</span>
+          <span class="tag">MPU6050</span>
+          <span class="tag">NTC</span>
+          <span class="tag">SPI Flash</span>
+          <span class="tag">BLE</span>
+          <span class="tag">OTA</span>
+          <span class="tag">低功耗</span>
+        </div>
+      </a>
+
+      <div class="project-card is-placeholder">
+        <div class="project-card-top">
+          <div class="project-icon">🍳</div>
+          <div>
+            <h3 class="project-name">智能料理机 G3</h3>
+            <div class="project-meta">2026.01 – 2026.07 · 约 5 个月 · 待整理</div>
+          </div>
+        </div>
+        <p class="project-desc">
+          4.5 L 家用智能炒菜机，自动控温、翻炒、按重量投料与安全保护。
+        </p>
+        <div class="project-tags">
+          <span class="tag">SWM32SRET6</span>
+          <span class="tag">HX711 称重</span>
+          <span class="tag">ESP32-C3</span>
+          <span class="tag">泵阀控制</span>
+        </div>
+      </div>
+
+      <div class="project-card is-placeholder">
+        <div class="project-card-top">
+          <div class="project-icon">🌀</div>
+          <div>
+            <h3 class="project-name">小型滚筒洗衣机 Z5</h3>
+            <div class="project-meta">2025.06 – 2025.10 · 约 5 个月 · 待整理</div>
+          </div>
+        </div>
+        <p class="project-desc">
+          面向小件衣物的小型滚筒洗衣机，BLDC 驱动、洗涤流程与门锁水位保护。
+        </p>
+        <div class="project-tags">
+          <span class="tag">LKS32MC08x</span>
+          <span class="tag">BLDC</span>
+          <span class="tag">门锁互锁</span>
+          <span class="tag">水位检测</span>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="empty-note" style="margin-top:28px;">
+      其余两个项目整理中 · 当前仅开放「智能手环 W1」详情页
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <span>嵌入式面试项目分析 · 面试复盘用</span>
+    <span><a href="https://github.com/cueeuc/Embedded-interview-projects-analysis" target="_blank" rel="noopener">GitHub 仓库 ↗</a></span>
+  </div>
+</footer>
+
+</body>
+</html>
