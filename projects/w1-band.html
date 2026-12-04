@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>智能手环 W1 · 嵌入式面试项目分析</title>
-<meta name="description" content="智能手环 W1：CH32V208 + 沁恒 TMOS + LVGL + ST7735S 彩屏 + QMI8658A 六轴 + 250 mAh，硬件清单、18 条功能业务流程、我负责的工作、设计取舍与面试追问。">
+<meta name="description" content="智能手环 W1：CH32V208 + LVGL + ST7735S/ST7789 彩屏 + CST816 触摸 + QMI8658A 六轴 + 振动马达 + 250 mAh，硬件清单、20 条功能业务流程、我负责的工作、设计取舍与面试追问。">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
@@ -35,8 +35,9 @@
         <span class="tag">约 3 个月</span>
         <span class="tag">嵌入式软件工程师</span>
         <span class="tag">CH32V208</span>
-        <span class="tag">TMOS</span>
         <span class="tag">LVGL</span>
+        <span class="tag">触摸 CST816</span>
+        <span class="tag">振动马达</span>
         <span class="tag">250 mAh</span>
       </div>
     </div>
@@ -61,8 +62,8 @@
         <a href="#1-3-引脚-资源分配思路-面试可讲" class="toc-h3" data-target="1-3-引脚-资源分配思路-面试可讲">1.3 引脚/资源分配思路（面试可讲）</a>
         <a href="#二-软件架构与运行模型" class="" data-target="二-软件架构与运行模型">二、软件架构与运行模型</a>
         <a href="#2-1-分层" class="toc-h3" data-target="2-1-分层">2.1 分层</a>
-        <a href="#2-2-任务划分-rtos-或前后台均可-w1-用-事件驱动-时间片" class="toc-h3" data-target="2-2-任务划分-rtos-或前后台均可-w1-用-事件驱动-时间片">2.2 任务划分（RTOS 或前后台均可，W1 用&quot;事件驱动 + 时间片&quot;）</a>
-        <a href="#2-3-为什么仍然-分块渲染-即使已经有-64-kb" class="toc-h3" data-target="2-3-为什么仍然-分块渲染-即使已经有-64-kb">2.3 为什么仍然&quot;分块渲染&quot;，即使已经有 64 KB</a>
+        <a href="#2-2-任务划分-w1-用-事件驱动-时间片" class="toc-h3" data-target="2-2-任务划分-w1-用-事件驱动-时间片">2.2 任务划分（W1 用&quot;事件驱动 + 时间片&quot;）</a>
+        <a href="#2-3-为什么走-分块渲染-而不是全帧缓冲" class="toc-h3" data-target="2-3-为什么走-分块渲染-而不是全帧缓冲">2.3 为什么走&quot;分块渲染&quot;而不是全帧缓冲</a>
         <a href="#三-系统状态机总览" class="" data-target="三-系统状态机总览">三、系统状态机总览</a>
         <a href="#3-1-七个状态" class="toc-h3" data-target="3-1-七个状态">3.1 七个状态</a>
         <a href="#3-2-迁移图" class="toc-h3" data-target="3-2-迁移图">3.2 迁移图</a>
@@ -70,26 +71,28 @@
         <a href="#四-功能业务流程-逐条" class="" data-target="四-功能业务流程-逐条">四、功能业务流程（逐条）</a>
         <a href="#4-1-开机启动与自检" class="toc-h3" data-target="4-1-开机启动与自检">4.1 开机启动与自检</a>
         <a href="#4-2-按键识别-短按-长按-双击" class="toc-h3" data-target="4-2-按键识别-短按-长按-双击">4.2 按键识别（短按 / 长按 / 双击）</a>
-        <a href="#4-3-息屏-亮屏-抬腕亮屏" class="toc-h3" data-target="4-3-息屏-亮屏-抬腕亮屏">4.3 息屏 / 亮屏 / 抬腕亮屏</a>
-        <a href="#4-4-表盘与菜单-lvgl-彩屏分块刷新" class="toc-h3" data-target="4-4-表盘与菜单-lvgl-彩屏分块刷新">4.4 表盘与菜单（LVGL + 彩屏分块刷新）</a>
-        <a href="#4-5-心率测量-max30102" class="toc-h3" data-target="4-5-心率测量-max30102">4.5 心率测量（MAX30102）</a>
-        <a href="#4-6-血氧测量-spo" class="toc-h3" data-target="4-6-血氧测量-spo">4.6 血氧测量（SpO₂）</a>
-        <a href="#4-7-温度测量-ntc" class="toc-h3" data-target="4-7-温度测量-ntc">4.7 温度测量（NTC）</a>
-        <a href="#4-8-计步" class="toc-h3" data-target="4-8-计步">4.8 计步</a>
-        <a href="#4-9-消息提醒" class="toc-h3" data-target="4-9-消息提醒">4.9 消息提醒</a>
-        <a href="#4-10-蓝牙广播-配对-连接" class="toc-h3" data-target="4-10-蓝牙广播-配对-连接">4.10 蓝牙广播 / 配对 / 连接</a>
-        <a href="#4-11-历史数据同步" class="toc-h3" data-target="4-11-历史数据同步">4.11 历史数据同步</a>
-        <a href="#4-12-断线重连" class="toc-h3" data-target="4-12-断线重连">4.12 断线重连</a>
-        <a href="#4-13-ota-升级-含回退" class="toc-h3" data-target="4-13-ota-升级-含回退">4.13 OTA 升级（含回退）</a>
-        <a href="#4-14-充电检测与电量计" class="toc-h3" data-target="4-14-充电检测与电量计">4.14 充电检测与电量计</a>
-        <a href="#4-15-低电保护与关机" class="toc-h3" data-target="4-15-低电保护与关机">4.15 低电保护与关机</a>
-        <a href="#4-16-低功耗管理-彩屏-250-mah-怎么守住-7-天" class="toc-h3" data-target="4-16-低功耗管理-彩屏-250-mah-怎么守住-7-天">4.16 低功耗管理（彩屏 + 250 mAh 怎么守住 7 天）</a>
-        <a href="#4-17-看门狗与异常恢复" class="toc-h3" data-target="4-17-看门狗与异常恢复">4.17 看门狗与异常恢复</a>
-        <a href="#4-18-产测-屏幕-蓝牙-充电-ota" class="toc-h3" data-target="4-18-产测-屏幕-蓝牙-充电-ota">4.18 产测（屏幕 / 蓝牙 / 充电 / OTA）</a>
+        <a href="#4-3-触摸交互-cst816s-d" class="toc-h3" data-target="4-3-触摸交互-cst816s-d">4.3 触摸交互（CST816S/D）</a>
+        <a href="#4-4-息屏-亮屏-抬腕亮屏" class="toc-h3" data-target="4-4-息屏-亮屏-抬腕亮屏">4.4 息屏 / 亮屏 / 抬腕亮屏</a>
+        <a href="#4-5-表盘与菜单-lvgl-触摸-按键双输入" class="toc-h3" data-target="4-5-表盘与菜单-lvgl-触摸-按键双输入">4.5 表盘与菜单（LVGL + 触摸/按键双输入）</a>
+        <a href="#4-6-振动提醒-0827-马达-ao3400a" class="toc-h3" data-target="4-6-振动提醒-0827-马达-ao3400a">4.6 振动提醒（0827 马达 + AO3400A）</a>
+        <a href="#4-7-心率测量-max30102" class="toc-h3" data-target="4-7-心率测量-max30102">4.7 心率测量（MAX30102）</a>
+        <a href="#4-8-血氧测量-spo" class="toc-h3" data-target="4-8-血氧测量-spo">4.8 血氧测量（SpO₂）</a>
+        <a href="#4-9-温度测量-ntc" class="toc-h3" data-target="4-9-温度测量-ntc">4.9 温度测量（NTC）</a>
+        <a href="#4-10-计步" class="toc-h3" data-target="4-10-计步">4.10 计步</a>
+        <a href="#4-11-消息提醒-屏-振动双通道" class="toc-h3" data-target="4-11-消息提醒-屏-振动双通道">4.11 消息提醒（屏 + 振动双通道）</a>
+        <a href="#4-12-蓝牙广播-配对-连接" class="toc-h3" data-target="4-12-蓝牙广播-配对-连接">4.12 蓝牙广播 / 配对 / 连接</a>
+        <a href="#4-13-历史数据同步" class="toc-h3" data-target="4-13-历史数据同步">4.13 历史数据同步</a>
+        <a href="#4-14-断线重连" class="toc-h3" data-target="4-14-断线重连">4.14 断线重连</a>
+        <a href="#4-15-ota-升级-含回退" class="toc-h3" data-target="4-15-ota-升级-含回退">4.15 OTA 升级（含回退）</a>
+        <a href="#4-16-充电检测与电量计" class="toc-h3" data-target="4-16-充电检测与电量计">4.16 充电检测与电量计</a>
+        <a href="#4-17-低电保护与关机" class="toc-h3" data-target="4-17-低电保护与关机">4.17 低电保护与关机</a>
+        <a href="#4-18-低功耗管理-彩屏-250-mah-怎么守住-7-天" class="toc-h3" data-target="4-18-低功耗管理-彩屏-250-mah-怎么守住-7-天">4.18 低功耗管理（彩屏 + 250 mAh 怎么守住 7 天）</a>
+        <a href="#4-19-看门狗与异常恢复" class="toc-h3" data-target="4-19-看门狗与异常恢复">4.19 看门狗与异常恢复</a>
+        <a href="#4-20-产测-屏幕-触摸-振动-蓝牙-充电-ota" class="toc-h3" data-target="4-20-产测-屏幕-触摸-振动-蓝牙-充电-ota">4.20 产测（屏幕 / 触摸 / 振动 / 蓝牙 / 充电 / OTA）</a>
         <a href="#五-我负责的工作-详细" class="" data-target="五-我负责的工作-详细">五、我负责的工作（详细）</a>
         <a href="#5-1-职责边界与难度分档" class="toc-h3" data-target="5-1-职责边界与难度分档">5.1 职责边界与难度分档</a>
         <a href="#5-2-模块一-健康传感链路-难度-中高" class="toc-h3" data-target="5-2-模块一-健康传感链路-难度-中高">5.2 模块一：健康传感链路（难度：中高）</a>
-        <a href="#5-3-模块二-按键与-lvgl-界面链路-难度-中高" class="toc-h3" data-target="5-3-模块二-按键与-lvgl-界面链路-难度-中高">5.3 模块二：按键与 LVGL 界面链路（难度：中高）</a>
+        <a href="#5-3-模块二-触摸-按键-lvgl-界面链路-难度-中高" class="toc-h3" data-target="5-3-模块二-触摸-按键-lvgl-界面链路-难度-中高">5.3 模块二：触摸 + 按键 + LVGL 界面链路（难度：中高）</a>
         <a href="#5-4-模块三-ble-连接与历史同步-难度-中高" class="toc-h3" data-target="5-4-模块三-ble-连接与历史同步-难度-中高">5.4 模块三：BLE 连接与历史同步（难度：中高）</a>
         <a href="#5-5-模块四-ota-升级与回退-难度-中高" class="toc-h3" data-target="5-5-模块四-ota-升级与回退-难度-中高">5.5 模块四：OTA 升级与回退（难度：中高）</a>
         <a href="#5-6-模块五-状态切换与低功耗策略-难度-中高" class="toc-h3" data-target="5-6-模块五-状态切换与低功耗策略-难度-中高">5.6 模块五：状态切换与低功耗策略（难度：中高）</a>
@@ -105,7 +108,7 @@
 
     <div class="article-main">
       <article class="md">
-<blockquote><p>项目周期：2026.09 – 2026.11（约 3 个月）　角色：嵌入式软件工程师（系统流程 / 界面按键 / 蓝牙同步 / OTA / 低功耗 / 产测）</p><p>一句话定位：面向日常健康与轻运动的<strong>彩屏手环</strong>，核心矛盾是<strong>彩屏背光下的续航</strong>、<strong>BLE 连接稳定性</strong>、<strong>OTA 升级不砖机</strong>。</p></blockquote>
+<blockquote><p>项目周期：2026.09 – 2026.11（约 3 个月）　角色：嵌入式软件工程师（系统流程 / 界面触摸 / 蓝牙同步 / OTA / 低功耗 / 产测）</p><p>一句话定位：面向日常健康与轻运动的<strong>触屏彩屏手环</strong>，核心矛盾是<strong>彩屏背光与背光管理下的续航</strong>、<strong>BLE 连接稳定性</strong>、<strong>OTA 升级不砖机</strong>。</p></blockquote>
 <p>本文按&quot;<strong>谁触发 → 谁检测 → 怎么判断 → 怎么处理 → 异常怎么退</strong>&quot;的方式，逐条梳理每个功能的业务流程，不写代码，只讲链路与时序。</p>
 <hr>
 <h2 id="一-硬件清单">一、硬件清单</h2>
@@ -118,42 +121,52 @@
                                  │
    ┌─────────────────────────────┴──────────────────────────────┐
    │            CH32V208（沁恒 RISC-V + BLE，64 KB SRAM，单主控）    │
-   │  SPI  ── TFT-LCD 彩屏 ST7735S（CS/DC/RST，4 线 SPI）           │
+   │  SPI  ── TFT-LCD 彩屏 ST7735S / ST7789（CS/DC/RST，4 线 SPI）  │
    │  PWM  ── 背光调光（背光 LED / 恒流驱动）                      │
    │  SPI  ── 2 MB SPI Flash W25Q16DV（字库资源 + 历史 + OTA 备份） │
    │  IIC  ── MAX30102（INT 中断）                                 │
    │  IIC  ── QMI8658A 六轴 IMU（加速度 + 陀螺，INT 中断）          │
+   │  IIC  ── CST816S/D 电容触摸（INT 中断，触摸唤醒）              │
    │  ADC  ── NTC 分压 / 电池分压                                   │
    │  GPIO ── KEY1 / KEY2（侧按贴片轻触开关，下降沿中断唤醒）        │
+   │  GPIO ── AO3400A 栅极 → 0827 振动马达（PWM 调强度）            │
+   │  时钟 ── 扬兴 YST310S 32.768 kHz（RTC）+ 主晶振                │
    │  射频 ── 2.4 G 天线（BLE）                                     │
    └──────────────────────────────────────────────────────────────┘</code></pre>
-<blockquote><p><strong>这套硬件的三个关键约束</strong>（面试讲这层联动比讲单个器件更有价值）：</p><p>1. <strong>RAM 仍是最紧的资源，但已有余量</strong>：CH32V208 的 SRAM 是 <strong>64 KB</strong>，比 32 KB 的 CH582M 宽松一倍。整帧显存仍需 40 KB、依然不做全帧缓冲，但<strong>显示缓冲可以从 5 KB 提到 10 KB（128×40）</strong>，LVGL 内存池也能从 8–12 KB 提到 16 KB。</p><p>2. <strong>SPI 是单总线</strong>：彩屏与 Flash 只能挂同一条 SPI，两者<strong>必须分时</strong>——Flash 擦写期间刷屏会卡顿。</p><p>3. <strong>250 mAh 撞上彩屏背光</strong>：TFT 是背光常亮型，亮屏就是&quot;开灯&quot;。所以<strong>背光管理不是优化项，而是能不能续航达标的前提</strong>。</p></blockquote>
+<blockquote><p><strong>这套硬件的三个关键约束</strong>（面试讲这层联动比讲单个器件更有价值）：</p><p>1. <strong>RAM 决定渲染策略</strong>：CH32V208 有 <strong>64 KB</strong> SRAM，但整帧 128×160×2 = 40 KB 塞进去后只剩 24 KB 给协议栈与算法，反而更紧。所以显示走 <strong>10 KB 分块</strong>，不做全帧缓冲。</p><p>2. <strong>SPI 是单总线</strong>：彩屏与 Flash 只能挂同一条 SPI，两者<strong>必须分时</strong>——Flash 擦写期间刷屏会卡顿。</p><p>3. <strong>250 mAh 撞上彩屏背光 + 振动</strong>：TFT 是背光常亮型，亮屏就是&quot;开灯&quot;；振动马达瞬时电流与背光、射频叠加会拉低电压。所以<strong>背光管理与峰值电流管理不是优化项，而是能不能续航达标的前提</strong>。</p></blockquote>
 <h3 id="1-2-物料清单">1.2 物料清单</h3>
-<div class="table-wrap"><table><thead><tr><th>#</th><th>模块</th><th>型号 / 规格</th><th>接口</th><th>关键信号与引脚角色</th><th>在系统里的作用</th><th>软件关注点</th></tr></thead><tbody><tr><td data-label="#">1</td><td data-label="模块">主控</td><td data-label="型号 / 规格"><strong>沁恒 CH32V208</strong>（青稞 RISC-V，<strong>64 KB SRAM</strong> / 480 KB Flash，内置 BLE 5.3）</td><td data-label="接口">—</td><td data-label="关键信号与引脚角色">单芯片完成 MCU + 射频</td><td data-label="在系统里的作用">跑全部业务、协议栈、显示与存储</td><td data-label="软件关注点">低功耗模式切换、<strong>待机电流必须实测</strong>、RAM 预算（64 KB 已有余量）</td></tr><tr><td data-label="#">2</td><td data-label="模块">显示屏</td><td data-label="型号 / 规格"><strong>ST7735S 驱动 TFT-LCD 彩屏</strong>（128×160 级，262K 色）</td><td data-label="接口"><strong>4 线 SPI</strong>（SCLK/MOSI/CS/DC + RST）</td><td data-label="关键信号与引脚角色">DC 区分命令/数据；CS 片选；RST 硬件复位</td><td data-label="在系统里的作用">表盘、菜单、消息、充电与升级界面</td><td data-label="软件关注点"><strong>分块渲染</strong>、窗口寻址、刷新率与功耗、坏点检测</td></tr><tr><td data-label="#">3</td><td data-label="模块">背光</td><td data-label="型号 / 规格">背光 LED + 限流/恒流回路（模组自带或板上驱动）</td><td data-label="接口"><strong>PWM 调光</strong></td><td data-label="关键信号与引脚角色">PWM 占空比决定亮度</td><td data-label="在系统里的作用">给 TFT 背光供电，决定亮屏功耗</td><td data-label="软件关注点">PWM 频率避开可见闪烁、软启动防浪涌、档位表、息屏彻底关断</td></tr><tr><td data-label="#">4</td><td data-label="模块">按键</td><td data-label="型号 / 规格"><strong>2 个 PTS847MM160SMTR2 侧按贴片轻触开关</strong>（LFS）</td><td data-label="接口"><strong>GPIO</strong>，上拉，按下拉低</td><td data-label="关键信号与引脚角色"><strong>侧按</strong>结构，贴片安装</td><td data-label="在系统里的作用">翻页、确认/返回、长按开关机</td><td data-label="软件关注点"><strong>贴片轻触开关的抖动更小但更&quot;脆&quot;</strong>，消抖窗口要更严；防连击与卡键</td></tr><tr><td data-label="#">5</td><td data-label="模块">心率/血氧</td><td data-label="型号 / 规格"><strong>MAX30102</strong>（红光 660 nm + 红外 880 nm，18 bit ADC，内置 FIFO）</td><td data-label="接口"><strong>IIC</strong>（地址 0x57），<strong>INT 引脚</strong> 接 GPIO 中断</td><td data-label="关键信号与引脚角色">INT 为低表示 FIFO 达到阈值</td><td data-label="在系统里的作用">PPG 原始波形采集，算心率与 SpO₂</td><td data-label="软件关注点">FIFO 水位中断、LED 电流、采样率、佩戴检测、运动伪影</td></tr><tr><td data-label="#">6</td><td data-label="模块">加速度计</td><td data-label="型号 / 规格"><strong>QMI8658A 六轴 IMU</strong>（QST，三轴加速度 + 三轴陀螺，IIC）</td><td data-label="接口"><strong>IIC</strong>，<strong>INT 引脚</strong> 接 GPIO 中断</td><td data-label="关键信号与引脚角色">INT 可配 Data-Ready / Motion / Wake-up</td><td data-label="在系统里的作用"><strong>计步、抬腕亮屏、静止判定、姿态判定</strong></td><td data-label="软件关注点"><strong>陀螺默认必须关闭</strong>，仅在运动中断触发后短暂开启，否则待机功耗失控；量程、ODR、中断唤醒</td></tr><tr><td data-label="#">7</td><td data-label="模块">温度</td><td data-label="型号 / 规格"><strong>NTC 10K B=3950</strong> + 分压电阻（10 kΩ 上拉至 3.3 V）</td><td data-label="接口"><strong>ADC</strong> 单通道</td><td data-label="关键信号与引脚角色">分压中点电压随温度变化</td><td data-label="在系统里的作用">体温趋势 / 环境温度，做心率温漂补偿</td><td data-label="软件关注点">12 bit ADC、多次采样取中值、查表换算、自热误差</td></tr><tr><td data-label="#">8</td><td data-label="模块">存储</td><td data-label="型号 / 规格"><strong>W25Q16DV 2 MB SPI NOR Flash</strong>（16 Mbit）</td><td data-label="接口"><strong>SPI</strong>（CS/CLK/MOSI/MISO）</td><td data-label="关键信号与引脚角色">4 线 SPI</td><td data-label="在系统里的作用">彩屏<strong>字库与 UI 资源</strong> + 历史数据 + OTA 备份镜像</td><td data-label="软件关注点">扇区擦除粒度、写均衡、掉电保护、分区规划</td></tr><tr><td data-label="#">9</td><td data-label="模块">电源</td><td data-label="型号 / 规格"><strong>250 mAh 锂聚合物电池</strong> + 充电管理 IC + 3.3 V LDO</td><td data-label="接口">VBUS 检测 / ADC</td><td data-label="关键信号与引脚角色">充电 IC 的 CHRG、STDBY 状态脚 → GPIO；电池分压 → ADC</td><td data-label="在系统里的作用">供电、充电状态识别、电量估算</td><td data-label="软件关注点">峰值电流校核（背光+射频）、<strong>充电电流按 250 mAh 设（约 0.5C ≈ 125 mA）</strong>、电量曲线拟合、低电阈值</td></tr><tr><td data-label="#">10</td><td data-label="模块">时钟</td><td data-label="型号 / 规格">32.768 kHz 晶振（RTC）+ 主晶振</td><td data-label="接口">—</td><td data-label="关键信号与引脚角色">RTC 独立计数</td><td data-label="在系统里的作用">走时、定时唤醒、历史数据时间戳</td><td data-label="软件关注点">秒中断唤醒、时间同步校正、闹钟</td></tr><tr><td data-label="#">11</td><td data-label="模块">提示</td><td data-label="型号 / 规格">屏幕弹窗 + 彩色告警动画</td><td data-label="接口">SPI / GPIO</td><td data-label="关键信号与引脚角色">—</td><td data-label="在系统里的作用">消息提醒、充电提示、低电提示</td><td data-label="软件关注点">提醒不打断当前页面、可静音</td></tr><tr><td data-label="#">12</td><td data-label="模块">烧录/调试</td><td data-label="型号 / 规格">SWD / ISP 烧写 + 测试点</td><td data-label="接口">—</td><td data-label="关键信号与引脚角色">—</td><td data-label="在系统里的作用">开发调试、产测烧录</td><td data-label="软件关注点">产测模式入口、参数区保护</td></tr><tr><td data-label="#">13</td><td data-label="模块">结构件</td><td data-label="型号 / 规格">表带、后壳（传感器开窗）、充电顶针</td><td data-label="接口">—</td><td data-label="关键信号与引脚角色">—</td><td data-label="在系统里的作用">佩戴与光学耦合</td><td data-label="软件关注点">佩戴检测阈值、贴肤判断</td></tr></tbody></table></div>
-<blockquote><p><strong>两处核对提醒（面试说错很扣分）</strong>：</p><p>① <strong>W25Q16DV 的容量</strong>：Winbond 命名规则里，&quot;16&quot; 表示 <strong>16 Mbit = 2 MB</strong>（&quot;80&quot; 则是 8 Mbit = 1 MB）。<strong>若实物丝印是 W25Q80DV，容量只有 1 MB</strong>，本文的 2 MB 分区方案就不成立，资源区与 OTA 备份区必须一起缩水。面试前务必核对丝印。</p><p>② <strong>CH32V208 的待机电流</strong>：整套 7 天续航建立在待机 0.12 mA 上。CH582M 是沁恒专为 BLE 低功耗优化的型号，<strong>CH32V208 不是</strong>，睡眠电流可能高一个量级。<strong>这一项必须用开发板 + 电流表实测</strong>，不能沿用旧值。</p></blockquote>
+<div class="table-wrap"><table><thead><tr><th>#</th><th>模块</th><th>型号 / 规格</th><th>接口</th><th>关键信号与引脚角色</th><th>在系统里的作用</th><th>软件关注点</th></tr></thead><tbody><tr><td data-label="#">1</td><td data-label="模块">主控</td><td data-label="型号 / 规格"><strong>沁恒 CH32V208</strong>（青稞 RISC-V，<strong>64 KB SRAM</strong> / 480 KB Flash，内置 BLE 5.3）</td><td data-label="接口">—</td><td data-label="关键信号与引脚角色">单芯片完成 MCU + 射频</td><td data-label="在系统里的作用">跑全部业务、协议栈、显示与存储</td><td data-label="软件关注点">低功耗模式切换、<strong>待机电流必须实测</strong>、RAM 预算</td></tr><tr><td data-label="#">2</td><td data-label="模块">显示屏</td><td data-label="型号 / 规格"><strong>ST7735S / ST7789 驱动 TFT-LCD 彩屏</strong>（ST7735S 常见 128×160；ST7789 常见 135×240 或 240×240，<strong>按实际模组定</strong>）</td><td data-label="接口"><strong>4 线 SPI</strong>（SCLK/MOSI/CS/DC + RST）</td><td data-label="关键信号与引脚角色">DC 区分命令/数据；CS 片选；RST 硬件复位</td><td data-label="在系统里的作用">表盘、菜单、消息、充电与升级界面</td><td data-label="软件关注点"><strong>分块渲染</strong>、窗口寻址、分辨率变化要重算带宽与缓冲、坏点检测</td></tr><tr><td data-label="#">3</td><td data-label="模块">屏幕触摸</td><td data-label="型号 / 规格"><strong>CST816S / CST816D</strong>（海栎创电容触摸控制器，单点 + 手势）</td><td data-label="接口"><strong>IIC</strong>（地址 0x15），<strong>INT 引脚</strong> 接 GPIO 中断</td><td data-label="关键信号与引脚角色">INT 在触摸时触发，<strong>可作为亮屏唤醒源</strong></td><td data-label="在系统里的作用">点击、上下左右滑动、长按</td><td data-label="软件关注点">触摸坐标读取与校准、手势识别、低功耗自动休眠、沾水防误触</td></tr><tr><td data-label="#">4</td><td data-label="模块">背光</td><td data-label="型号 / 规格">背光 LED + 限流/恒流回路（模组自带或板上驱动）</td><td data-label="接口"><strong>PWM 调光</strong></td><td data-label="关键信号与引脚角色">PWM 占空比决定亮度</td><td data-label="在系统里的作用">给 TFT 背光供电，决定亮屏功耗</td><td data-label="软件关注点">PWM 频率避开可见闪烁、软启动防浪涌、档位表、息屏彻底关断</td></tr><tr><td data-label="#">5</td><td data-label="模块">按键</td><td data-label="型号 / 规格"><strong>2 个 PTS847MM160SMTR2 侧按贴片轻触开关</strong>（LFS）</td><td data-label="接口"><strong>GPIO</strong>，上拉，按下拉低</td><td data-label="关键信号与引脚角色"><strong>侧按</strong>结构，贴片安装</td><td data-label="在系统里的作用">翻页、确认/返回、长按开关机、触摸失效时的备份操作</td><td data-label="软件关注点">贴片轻触开关抖动更小但更&quot;脆&quot;，消抖窗口要更严；防连击与卡键</td></tr><tr><td data-label="#">6</td><td data-label="模块">心率/血氧</td><td data-label="型号 / 规格"><strong>MAX30102</strong>（红光 660 nm + 红外 880 nm，18 bit ADC，内置 FIFO）</td><td data-label="接口"><strong>IIC</strong>（地址 0x57），<strong>INT 引脚</strong> 接 GPIO 中断</td><td data-label="关键信号与引脚角色">INT 为低表示 FIFO 达到阈值</td><td data-label="在系统里的作用">PPG 原始波形采集，算心率与 SpO₂</td><td data-label="软件关注点">FIFO 水位中断、LED 电流、采样率、佩戴检测、运动伪影</td></tr><tr><td data-label="#">7</td><td data-label="模块">六轴 IMU</td><td data-label="型号 / 规格"><strong>QMI8658A</strong>（QST，三轴加速度 + 三轴陀螺）</td><td data-label="接口"><strong>IIC</strong>，<strong>INT 引脚</strong> 接 GPIO 中断</td><td data-label="关键信号与引脚角色">INT 可配 Data-Ready / Motion / Wake-up</td><td data-label="在系统里的作用"><strong>计步、抬腕亮屏、静止判定、姿态判定</strong></td><td data-label="软件关注点"><strong>陀螺默认必须关闭</strong>，仅在运动中断触发后短暂开启，否则待机功耗失控；量程、ODR、中断唤醒</td></tr><tr><td data-label="#">8</td><td data-label="模块">温度</td><td data-label="型号 / 规格"><strong>NTC 10K B=3950</strong> + 分压电阻（10 kΩ 上拉至 3.3 V）</td><td data-label="接口"><strong>ADC</strong> 单通道</td><td data-label="关键信号与引脚角色">分压中点电压随温度变化</td><td data-label="在系统里的作用">体温趋势 / 环境温度，做心率温漂补偿</td><td data-label="软件关注点">12 bit ADC、多次采样取中值、查表换算、自热误差</td></tr><tr><td data-label="#">9</td><td data-label="模块">存储</td><td data-label="型号 / 规格"><strong>W25Q16DV 2 MB SPI NOR Flash</strong>（16 Mbit）</td><td data-label="接口"><strong>SPI</strong>（CS/CLK/MOSI/MISO）</td><td data-label="关键信号与引脚角色">4 线 SPI</td><td data-label="在系统里的作用">彩屏<strong>字库与 UI 资源</strong> + 历史数据 + OTA 备份镜像</td><td data-label="软件关注点">扇区擦除粒度、写均衡、掉电保护、分区规划</td></tr><tr><td data-label="#">10</td><td data-label="模块">振动</td><td data-label="型号 / 规格"><strong>0827 贴片振动马达 + AO3400A N 沟道 MOSFET</strong></td><td data-label="接口"><strong>GPIO → AO3400A 栅极</strong>（PWM 可调强度）</td><td data-label="关键信号与引脚角色">GPIO 高电平 → MOS 导通 → 马达通电</td><td data-label="在系统里的作用">消息、来电、闹钟、久坐的触觉提醒</td><td data-label="软件关注点"><strong>感性负载必须加续流二极管</strong>；启动电压阈值；振动时电压骤降要与低电检测联动</td></tr><tr><td data-label="#">11</td><td data-label="模块">电源</td><td data-label="型号 / 规格"><strong>250 mAh 锂聚合物电池</strong> + 充电管理 IC + 3.3 V LDO</td><td data-label="接口">VBUS 检测 / ADC</td><td data-label="关键信号与引脚角色">充电 IC 的 CHRG、STDBY 状态脚 → GPIO；电池分压 → ADC</td><td data-label="在系统里的作用">供电、充电状态识别、电量估算</td><td data-label="软件关注点">峰值电流校核（背光 + 马达 + 射频）、充电电流按 250 mAh 设（约 0.5C ≈ 125 mA）、低电阈值</td></tr><tr><td data-label="#">12</td><td data-label="模块">时钟</td><td data-label="型号 / 规格"><strong>扬兴 YST310S 32.768 kHz 贴片晶振</strong>（RTC）+ 主晶振</td><td data-label="接口">—</td><td data-label="关键信号与引脚角色">RTC 独立计数</td><td data-label="在系统里的作用">走时、定时唤醒、历史数据时间戳</td><td data-label="软件关注点">秒中断唤醒、时间同步校正、闹钟</td></tr><tr><td data-label="#">13</td><td data-label="模块">烧录/调试</td><td data-label="型号 / 规格">SWD / ISP 烧写 + 测试点</td><td data-label="接口">—</td><td data-label="关键信号与引脚角色">—</td><td data-label="在系统里的作用">开发调试、产测烧录</td><td data-label="软件关注点">产测模式入口、参数区保护</td></tr><tr><td data-label="#">14</td><td data-label="模块">结构件</td><td data-label="型号 / 规格">表带、后壳（传感器开窗）、<strong>触摸镜片</strong>、充电顶针</td><td data-label="接口">—</td><td data-label="关键信号与引脚角色">—</td><td data-label="在系统里的作用">佩戴、光学耦合、触摸贴合</td><td data-label="软件关注点">佩戴检测阈值、贴肤判断、触摸与镜片的耦合一致性</td></tr></tbody></table></div>
+<blockquote><p><strong>三处核对提醒（面试说错很扣分）</strong>：</p><p>① <strong>W25Q16DV 的容量</strong>：Winbond 命名规则里，&quot;16&quot; 表示 <strong>16 Mbit = 2 MB</strong>（&quot;80&quot; 则为 8 Mbit = 1 MB）。<strong>丝印若不是 W25Q16DV，2 MB 分区方案就不成立</strong>，资源区与 OTA 备份区必须一起缩水。</p><p>② <strong>CH32V208 的待机电流</strong>：整套 7 天续航建立在待机 0.15 mA 上，<strong>这一项必须用开发板 + 电流表实测</strong>，不能拿别的芯片数据代入。</p><p>③ <strong>屏的实际分辨率</strong>：ST7735S 与 ST7789 分辨率不同，<strong>换屏必须重算整帧大小、SPI 带宽和显示缓冲</strong>，不能沿用旧参数。</p></blockquote>
 <h3 id="1-3-引脚-资源分配思路-面试可讲">1.3 引脚/资源分配思路（面试可讲）</h3>
 <ul>
-<li><strong>先算显示带宽，再定接口</strong>：128×160×2 B = 40 KB/帧。按 20 MHz SPI 算，整帧约 <strong>16 ms</strong>；若沿用 IIC 400 kHz，需要 <strong>800 ms/帧</strong> —— 动画完全不可能 → <strong>这是必须换 SPI 的硬理由，不是&quot;SPI 更高级&quot;</strong>。</li>
+<li><strong>先算显示带宽，再定接口</strong>：以 128×160 为例，128×160×2 B = 40 KB/帧。按 20 MHz SPI 算，整帧约 <strong>16 ms</strong>；若改用 IIC 400 kHz，需要 <strong>800 ms/帧</strong> —— 动画完全不可能 → <strong>这是必须走 SPI 的硬理由，不是&quot;SPI 更高级&quot;</strong>。</li>
+<ul>
+<li>若换成 ST7789 的 240×240：整帧 <strong>115 KB</strong>，同样 20 MHz SPI 下单帧约 <strong>46 ms</strong>（上限 21 fps），<strong>且 64 KB RAM 连一帧都放不下</strong>，缓冲必须切得更小（如 240×40×2 ≈ 19 KB）。<strong>换屏不是换个型号那么简单，带宽和 RAM 都要重算。</strong></li>
+</ul>
 <li><strong>单条 SPI 的分时规则（这套硬件最容易出问题的地方）</strong>：</li>
 </ul>
-<div class="table-wrap"><table><thead><tr><th>器件</th><th>挂载</th><th>冲突场景</th><th>处理策略</th></tr></thead><tbody><tr><td data-label="器件">TFT-LCD ST7735S</td><td data-label="挂载">SPI</td><td data-label="冲突场景">与 Flash 抢总线</td><td data-label="处理策略">刷屏与读字库<strong>分时</strong>，Flash 操作排到帧间隙</td></tr><tr><td data-label="器件">Flash W25Q16DV</td><td data-label="挂载">SPI</td><td data-label="冲突场景"><strong>扇区擦除 30–50 ms 期间刷屏会卡住</strong></td><td data-label="处理策略">擦除前停动画、只刷必要区域；擦除放存储任务、优先级最低</td></tr><tr><td data-label="器件">MAX30102 / QMI8658A</td><td data-label="挂载"><strong>IIC</strong></td><td data-label="冲突场景">与显示不同总线，无冲突</td><td data-label="处理策略">IIC 只挂两个传感器，天然分时</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>器件</th><th>挂载</th><th>冲突场景</th><th>处理策略</th></tr></thead><tbody><tr><td data-label="器件">TFT-LCD（ST7735S / ST7789）</td><td data-label="挂载">SPI</td><td data-label="冲突场景">与 Flash 抢总线</td><td data-label="处理策略">刷屏与读字库<strong>分时</strong>，Flash 操作排到帧间隙</td></tr><tr><td data-label="器件">Flash W25Q16DV</td><td data-label="挂载">SPI</td><td data-label="冲突场景"><strong>扇区擦除 30–50 ms 期间刷屏会卡住</strong></td><td data-label="处理策略">擦除前停动画、只刷必要区域；擦除放存储任务、优先级最低</td></tr></tbody></table></div>
 <ul>
-<li><strong>结论</strong>：IIC 只挂传感器、<strong>屏和 Flash 共用 SPI</strong>，是这套硬件的必然结果。软件上的纪律是&quot;<strong>Flash 写操作必须避开刷屏窗口</strong>&quot;。</li>
+<li><strong>IIC 挂三个器件，这版最需要纪律的地方</strong>：</li>
+</ul>
+<div class="table-wrap"><table><thead><tr><th>器件</th><th>地址</th><th>访问特征</th><th>分时策略</th></tr></thead><tbody><tr><td data-label="器件">MAX30102</td><td data-label="地址">0x57</td><td data-label="访问特征">采样期 100 Hz，FIFO 批量读</td><td data-label="分时策略">采样窗口内优先级最高</td></tr><tr><td data-label="器件">QMI8658A</td><td data-label="地址">按手册</td><td data-label="访问特征">50 Hz 周期读 + 抬腕时短窗口高频读</td><td data-label="分时策略">抬腕窗口内独占，不与触摸抢</td></tr><tr><td data-label="器件">CST816S/D</td><td data-label="地址">0x15</td><td data-label="访问特征">触摸时中断触发，需尽快读坐标</td><td data-label="分时策略">中断后优先响应，否则用户感觉&quot;点不动&quot;</td></tr></tbody></table></div>
+<ul>
+<li><strong>结论</strong>：IIC 上三个器件必须<strong>带超时的分时访问</strong>——心跳采集不能因为触摸读坐标而丢样，触摸也不能因为传感器批量读而延迟响应。做法是给每个器件独立的访问窗口和超时，任何一个器件拉死总线就 <strong>9 个 SCL 脉冲 + STOP 解锁</strong>后重新初始化。</li>
 </ul>
 <ul>
-<li><strong>RAM 预算怎么分（CH32V208 侧，64 KB 有余量）</strong>：</li>
+<li><strong>RAM 预算怎么分（64 KB）</strong>：</li>
 <ul>
-<li>全帧 40 KB <strong>仍然放弃</strong>——不是放不下（64 KB 勉强塞得进），而是<strong>没必要</strong>：留 40 KB 给显存后只剩 24 KB 给协议栈和算法，反而更紧张；</li>
-<li>显示缓冲取 <strong>128×40×2 ≈ 10 KB</strong> 单块（一次刷 40 行），一帧分 4 块，比 5 KB 方案少一半 flush 次数；</li>
-<li>LVGL 内存池放宽到 <strong>16 KB</strong>（原 8–12 KB 是硬挤）；</li>
-<li>其余留给协议栈缓冲、任务栈、算法变量，<strong>仍留 8–16 KB 真实余量</strong>；</li>
+<li>全帧 40 KB <strong>放弃</strong>——不是放不下，而是<strong>没必要</strong>：留 40 KB 给显存后只剩 24 KB 给协议栈和算法，反而更紧张；</li>
+<li>显示缓冲取 <strong>128×40×2 ≈ 10 KB</strong> 单块（一次刷 40 行），一帧分 4 块；</li>
+<li>LVGL 内存池 <strong>16 KB</strong>；</li>
+<li>其余留给协议栈缓冲、任务栈、算法变量，<strong>留 8–16 KB 真实余量</strong>；</li>
 <li><strong>字库绝不进 RAM</strong>——16×16 汉字点阵全字库约 216 KB，只能放 Flash 里按需读取。</li>
 </ul>
-<li><strong>3 个中断源</strong>：KEY（下降沿）、MAX30102 INT（FIFO 水位）、QMI8658A INT（数据就绪/运动）。低功耗下这三个都能把 MCU 从睡眠唤醒，是&quot;事件驱动 + 空闲即睡&quot;的基础。</li>
+<li><strong>4 个中断源</strong>：KEY（下降沿）、MAX30102 INT（FIFO 水位）、QMI8658A INT（数据就绪/运动）、<strong>CST816D INT（触摸）</strong>。低功耗下这四个都能把 MCU 从睡眠唤醒，是&quot;事件驱动 + 空闲即睡&quot;的基础。</li>
 <li><strong>2 路 ADC</strong>：NTC 与电池分压分时采样，采样时临时打开 ADC 偏置，采完立刻关，避免常开漏电。</li>
 <li><strong>Flash 分区（2 MB）</strong>：</li>
 </ul>
-<div class="table-wrap"><table><thead><tr><th>区域</th><th>地址范围</th><th>大小</th><th>用途</th></tr></thead><tbody><tr><td data-label="区域">资源区</td><td data-label="地址范围"><code>0x000000–0x0FFFFF</code></td><td data-label="大小">1 MB</td><td data-label="用途">12/16/24 px 汉字点阵 + 图标 + 图片素材</td></tr><tr><td data-label="区域">历史区</td><td data-label="地址范围"><code>0x100000–0x17FFFF</code></td><td data-label="大小">512 KB</td><td data-label="用途">分钟级记录环形存储（16 B/条 ≈ 3.2 万条 ≈ 22 天，实际保留 7 天）</td></tr><tr><td data-label="区域">OTA 备份区</td><td data-label="地址范围"><code>0x180000–0x1FFFFF</code></td><td data-label="大小">512 KB</td><td data-label="用途">新固件镜像（须 ≥ 运行区大小）</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>区域</th><th>地址范围</th><th>大小</th><th>用途</th></tr></thead><tbody><tr><td data-label="区域">参数区</td><td data-label="地址范围"><code>0x000000–0x001FFF</code></td><td data-label="大小">8 KB</td><td data-label="用途">校准值、配对信息、升级标志</td></tr><tr><td data-label="区域">资源区</td><td data-label="地址范围"><code>0x002000–0x0C1FFF</code></td><td data-label="大小">768 KB</td><td data-label="用途">汉字点阵 + 图标 + 图片素材</td></tr><tr><td data-label="区域">历史区</td><td data-label="地址范围"><code>0x0C2000–0x142FFF</code></td><td data-label="大小">512 KB</td><td data-label="用途">分钟级记录环形存储（16 B/条 ≈ 3.2 万条 ≈ 22 天，实际保留 7 天）</td></tr><tr><td data-label="区域">OTA 备份区</td><td data-label="地址范围"><code>0x143000–0x1C2FFF</code></td><td data-label="大小">512 KB</td><td data-label="用途">新固件镜像（须 ≥ 运行区大小）</td></tr><tr><td data-label="区域">预留</td><td data-label="地址范围"><code>0x1C3000–0x1FFFFF</code></td><td data-label="大小">244 KB</td><td data-label="用途">后续扩展</td></tr></tbody></table></div>
 <ul>
 <li><strong>注意这里的矛盾</strong>：OTA 备份区只有 512 KB，而<strong>运行区若超过 512 KB 就不够放镜像</strong>。<strong>这正是&quot;字库不能占太多 Flash&quot;的原因</strong>——字库挤占空间，OTA 镜像就放不下。资源区与 OTA 区的大小必须一起权衡。</li>
 </ul>
@@ -161,46 +174,48 @@
 <h2 id="二-软件架构与运行模型">二、软件架构与运行模型</h2>
 <h3 id="2-1-分层">2.1 分层</h3>
 <pre><code>应用层   表盘/菜单/消息/运动/设置/产测（LVGL widget）
-业务层   状态机、数据同步、OTA、计步/心率算法、电量管理
+业务层   状态机、数据同步、OTA、计步/心率算法、电量管理、振动提醒
 服务层   BLE GAP/GATT、事件队列、软件定时器、日志、存储抽象、**LVGL 移植层**
-驱动层   TFT-ST7735S（SPI）/ 背光 PWM / MAX30102 / QMI8658A / NTC-ADC / KEY / SPI-Flash / 电源</code></pre>
-<h3 id="2-2-任务划分-rtos-或前后台均可-w1-用-事件驱动-时间片">2.2 任务划分（RTOS 或前后台均可，W1 用&quot;事件驱动 + 时间片&quot;）</h3>
+驱动层   TFT（SPI）/ **CST816D 触摸（IIC）** / 背光 PWM / MAX30102 / QMI8658A /
+         NTC-ADC / KEY / SPI-Flash / **振动马达（GPIO+PWM）** / 电源</code></pre>
+<h3 id="2-2-任务划分-w1-用-事件驱动-时间片">2.2 任务划分（W1 用&quot;事件驱动 + 时间片&quot;）</h3>
 <blockquote><p><strong>先说清一个事实</strong>：CH32V208 是沁恒的 RISC-V BLE SoC，官方 SDK 提供的是<strong>沁恒自己的轻量内核（TMOS）+ 闭源 BLE 协议栈</strong>。业界虽然有 FreeRTOS / RT-Thread 的移植版，但<strong>3 个月的项目周期里，用官方 SDK 的 TMOS 是风险最低的选择</strong>——协议栈与内核的配合、官方例程、勘误支持都是现成的。这个判断要主动讲，否则会被问&quot;为什么不用 FreeRTOS&quot;。</p></blockquote>
-<div class="table-wrap"><table><thead><tr><th>任务/上下文</th><th>周期或触发</th><th>职责</th></tr></thead><tbody><tr><td data-label="任务/上下文">中断上下文</td><td data-label="周期或触发">事件触发</td><td data-label="职责">只置标志、存时间戳，<strong>不做耗时操作</strong>（IIC 读传感器、SPI 刷屏一律不在中断里做完）</td></tr><tr><td data-label="任务/上下文">主循环调度</td><td data-label="周期或触发">10 ms 时间片</td><td data-label="职责">按键扫描、状态机轮询、LVGL <code>task_handler</code></td></tr><tr><td data-label="任务/上下文">刷屏链路</td><td data-label="周期或触发">SPI 传输完成 → 下一块</td><td data-label="职责">分块传输，<strong>每次只送一块缓冲</strong></td></tr><tr><td data-label="任务/上下文">传感器任务</td><td data-label="周期或触发">心率 1 s / 计步 20 Hz</td><td data-label="职责">读 FIFO、跑算法、更新缓存</td></tr><tr><td data-label="任务/上下文">蓝牙任务</td><td data-label="周期或触发">协议栈回调</td><td data-label="职责">连接管理、收发、同步分包</td></tr><tr><td data-label="任务/上下文">存储任务</td><td data-label="周期或触发">1 min / 事件</td><td data-label="职责">写历史、擦除、掉电保护；<strong>优先级最低，必须避开刷屏窗口</strong></td></tr><tr><td data-label="任务/上下文">低功耗管理</td><td data-label="周期或触发">空闲即触发</td><td data-label="职责">判断能否进 Sleep，关背光与面板、关外设电源</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>任务/上下文</th><th>周期或触发</th><th>职责</th></tr></thead><tbody><tr><td data-label="任务/上下文">中断上下文</td><td data-label="周期或触发">事件触发</td><td data-label="职责">只置标志、存时间戳，<strong>不做耗时操作</strong>（IIC 读传感器、SPI 刷屏一律不在中断里做完）</td></tr><tr><td data-label="任务/上下文">主循环调度</td><td data-label="周期或触发">10 ms 时间片</td><td data-label="职责">按键扫描、触摸事件分发、状态机轮询、LVGL <code>task_handler</code></td></tr><tr><td data-label="任务/上下文">刷屏链路</td><td data-label="周期或触发">SPI 传输完成 → 下一块</td><td data-label="职责">分块传输，<strong>每次只送一块缓冲</strong></td></tr><tr><td data-label="任务/上下文">触摸任务</td><td data-label="周期或触发">触摸中断触发 / 空闲 50 ms 轮询</td><td data-label="职责">读坐标、跑手势识别、投递 LVGL 输入事件</td></tr><tr><td data-label="任务/上下文">传感器任务</td><td data-label="周期或触发">心率 1 s / 计步 20 Hz</td><td data-label="职责">读 FIFO、跑算法、更新缓存</td></tr><tr><td data-label="任务/上下文">蓝牙任务</td><td data-label="周期或触发">协议栈回调</td><td data-label="职责">连接管理、收发、同步分包</td></tr><tr><td data-label="任务/上下文">存储任务</td><td data-label="周期或触发">1 min / 事件</td><td data-label="职责">写历史、擦除、掉电保护；<strong>优先级最低，必须避开刷屏窗口</strong></td></tr><tr><td data-label="任务/上下文">低功耗管理</td><td data-label="周期或触发">空闲即触发</td><td data-label="职责">判断能否进 Sleep，关背光与面板、关外设电源</td></tr></tbody></table></div>
 <p><strong>关键原则</strong>：</p>
 <ol>
 <li>主循环空闲就进低功耗，任何阻塞等待（IIC、SPI、Flash 擦除）都带超时，绝不裸等。</li>
 <li><strong>Flash 擦除与刷屏互斥</strong>——单条 SPI 上，擦除 30–50 ms 内刷屏会看到撕裂或卡顿，所以擦除前先置&quot;显示降载&quot;标志（停动画、只刷必要区域），擦完再恢复。</li>
-<li><strong>RAM 紧张下的纪律</strong>：显示缓冲用完即还，不做无界分配；字库、图片一律走 Flash 按需读取。</li>
+<li><strong>IIC 三器件分时</strong>——触摸要快（否则手感迟钝）、心率不能丢样、抬腕要独占短窗口。三者用独立访问窗口 + 超时调度，避免互相拖死。</li>
+<li><strong>RAM 纪律</strong>：显示缓冲用完即还，不做无界分配；字库、图片一律走 Flash 按需读取。</li>
 </ol>
-<h3 id="2-3-为什么仍然-分块渲染-即使已经有-64-kb">2.3 为什么仍然&quot;分块渲染&quot;，即使已经有 64 KB</h3>
+<h3 id="2-3-为什么走-分块渲染-而不是全帧缓冲">2.3 为什么走&quot;分块渲染&quot;而不是全帧缓冲</h3>
 <ol>
-<li><strong>全帧缓存不划算</strong>：128×160×2 = 40 KB，64 KB 勉强塞得进，但<strong>塞进去只剩 24 KB 给协议栈和算法</strong>，反而比 5 KB 方案更紧张。所以仍然不做全帧缓冲。</li>
-<li><strong>分块方案</strong>：LVGL 用 <strong>partial buffer 模式</strong>，缓冲取 128×40×2 ≈ <strong>10 KB</strong>（比 32 KB 时代的 5 KB 翻倍）。</li>
+<li><strong>全帧缓存不划算</strong>：128×160×2 = 40 KB，64 KB 勉强塞得进，但<strong>塞进去只剩 24 KB 给协议栈和算法</strong>，反而更紧张。</li>
+<li><strong>分块方案</strong>：LVGL 用 <strong>partial buffer 模式</strong>，缓冲取 <strong>128×40×2 ≈ 10 KB</strong>。</li>
 <ul>
-<li>一帧分 4 块，每块传输 10 KB，按 20 MHz SPI 约 <strong>4 ms/块</strong>，整帧仍是 <strong>16 ms</strong>；</li>
-<li><strong>flush 调用次数从 8 次降到 4 次</strong>，块间切换开销减半，动画更顺；</li>
+<li>一帧分 4 块，每块传输 10 KB，按 20 MHz SPI 约 <strong>4 ms/块</strong>，整帧 <strong>16 ms</strong>；</li>
 <li>目标 <strong>20–30 fps</strong>，手环界面足够。</li>
 </ul>
-<li><strong>代价要认</strong>：块越大切换开销越少但 RAM 占用越多，块越小 RAM 省但 flush 次数多、切换闪烁风险高。<strong>10 KB / 40 行是 64 KB 下的新平衡点</strong>；若后续功能吃紧，可回落到 128×20（5 KB）。</li>
-<li><strong>LVGL 移植四件事</strong>：</li>
+<li><strong>代价要认</strong>：块越大切换开销越少但 RAM 占用越多，块越小 RAM 省但 flush 次数多、切换闪烁风险高。<strong>10 KB / 40 行是 64 KB 下的平衡点</strong>。</li>
+<li><strong>LVGL 移植五件事（这版是触摸 + 按键双输入）</strong>：</li>
 <ul>
-<li><strong>显示端口 <code>flush_cb</code></strong>：把 LVGL 画好的区域坐标换算成 ST7735S 的窗口命令（<code>CASET</code>/<code>RASET</code>/<code>RAMWR</code>），启动 SPI 发送，<strong>传输完成回调里才调 <code>lv_disp_flush_ready</code></strong>（提前调会让 LVGL 立刻复用缓冲，画面撕裂）；</li>
+<li><strong>显示端口 <code>flush_cb</code></strong>：把 LVGL 画好的区域坐标换算成屏的窗口命令（<code>CASET</code>/<code>RASET</code>/<code>RAMWR</code>），启动 SPI 发送，<strong>传输完成回调里才调 <code>lv_disp_flush_ready</code></strong>（提前调会让 LVGL 立刻复用缓冲，画面撕裂）；</li>
+<li><strong>触摸输入设备</strong>：<code>lv_indev_drv_init</code> 注册 <strong>pointer 类型</strong>输入设备，<code>read_cb</code> 里从 CST816D 读坐标与按下状态，喂给 LVGL 做点击与滑动；</li>
+<li><strong>按键输入设备</strong>：两个侧按包装成 <strong>keypad 类型</strong>输入设备，用 <code>lv_group</code> 管焦点，做&quot;下翻 / 确认 / 返回&quot;；</li>
 <li><strong>心跳</strong>：1 ms 定时器给 <code>lv_tick_inc</code>，主循环调 <code>lv_timer_handler</code>；</li>
-<li><strong>输入设备</strong>：把两个按键包装成 LVGL 的 keypad 输入设备，用 <code>lv_group</code> 管焦点；</li>
 <li><strong>字库</strong>：自定义字体驱动从 Flash 按需读，带 1–2 KB 行缓存。</li>
 </ul>
 </ol>
 <hr>
 <h2 id="三-系统状态机总览">三、系统状态机总览</h2>
 <h3 id="3-1-七个状态">3.1 七个状态</h3>
-<div class="table-wrap"><table><thead><tr><th>状态</th><th>屏幕</th><th>典型电流</th><th>进入条件</th><th>退出条件</th></tr></thead><tbody><tr><td data-label="状态">S0 开机自检</td><td data-label="屏幕">亮，显示 Logo</td><td data-label="典型电流">~20 mA</td><td data-label="进入条件">上电/复位/长按开机</td><td data-label="退出条件">自检通过 → S1；失败 → S6</td></tr><tr><td data-label="状态">S1 息屏待机</td><td data-label="屏幕">灭（背光断、面板 sleep）</td><td data-label="典型电流">0.10–0.25 mA</td><td data-label="进入条件">息屏超时 / 用户返回</td><td data-label="退出条件">按键、抬腕、消息、充电、定时唤醒</td></tr><tr><td data-label="状态">S2 亮屏交互</td><td data-label="屏幕">亮（背光主档）</td><td data-label="典型电流">15–22 mA</td><td data-label="进入条件">按键/抬腕/消息</td><td data-label="退出条件">无操作 5 s → S1；长按 → 关机</td></tr><tr><td data-label="状态">S3 运动模式</td><td data-label="屏幕">亮（背光低档）</td><td data-label="典型电流">12–16 mA</td><td data-label="进入条件">菜单进入</td><td data-label="退出条件">用户退出 / 低电 → S5</td></tr><tr><td data-label="状态">S4 充电</td><td data-label="屏幕">亮（充电动画）</td><td data-label="典型电流">由充电 IC 决定</td><td data-label="进入条件">检测到 VBUS</td><td data-label="退出条件">拔出 → 回原状态</td></tr><tr><td data-label="状态">S5 低电</td><td data-label="屏幕">亮（背光最低档）</td><td data-label="典型电流">最低</td><td data-label="进入条件">电量 &lt; 5%</td><td data-label="退出条件">充电 → S4；耗尽 → 关机</td></tr><tr><td data-label="状态">S6 异常/故障</td><td data-label="屏幕">显示故障码</td><td data-label="典型电流">—</td><td data-label="进入条件">自检失败、看门狗复位、传感器连续失效</td><td data-label="退出条件">复位恢复 / 进产测</td></tr></tbody></table></div>
-<blockquote><p>电流差异只有一条主因：<strong>TFT 靠背光发光，亮屏就是&quot;开灯&quot;</strong>。单色 OLED 方案里&quot;显示黑画面&quot;几乎不耗电，而 TFT 不管画什么，只要背光亮着就在耗电 —— 这是彩屏方案续航难做的根本原因。</p></blockquote>
+<div class="table-wrap"><table><thead><tr><th>状态</th><th>屏幕</th><th>典型电流</th><th>进入条件</th><th>退出条件</th></tr></thead><tbody><tr><td data-label="状态">S0 开机自检</td><td data-label="屏幕">亮，显示 Logo</td><td data-label="典型电流">~20 mA</td><td data-label="进入条件">上电/复位/长按开机</td><td data-label="退出条件">自检通过 → S1；失败 → S6</td></tr><tr><td data-label="状态">S1 息屏待机</td><td data-label="屏幕">灭（背光断、面板 sleep、触摸低功耗）</td><td data-label="典型电流">0.12–0.28 mA</td><td data-label="进入条件">息屏超时 / 用户返回</td><td data-label="退出条件">按键、触摸、抬腕、消息、充电、定时唤醒</td></tr><tr><td data-label="状态">S2 亮屏交互</td><td data-label="屏幕">亮（背光主档）</td><td data-label="典型电流">15–22 mA</td><td data-label="进入条件">按键/触摸/抬腕/消息</td><td data-label="退出条件">无操作 5 s → S1；长按 → 关机</td></tr><tr><td data-label="状态">S3 运动模式</td><td data-label="屏幕">亮（背光低档）</td><td data-label="典型电流">12–16 mA</td><td data-label="进入条件">菜单进入</td><td data-label="退出条件">用户退出 / 低电 → S5</td></tr><tr><td data-label="状态">S4 充电</td><td data-label="屏幕">亮（充电动画）</td><td data-label="典型电流">由充电 IC 决定</td><td data-label="进入条件">检测到 VBUS</td><td data-label="退出条件">拔出 → 回原状态</td></tr><tr><td data-label="状态">S5 低电</td><td data-label="屏幕">亮（背光最低档）</td><td data-label="典型电流">最低</td><td data-label="进入条件">电量 &lt; 5%</td><td data-label="退出条件">充电 → S4；耗尽 → 关机</td></tr><tr><td data-label="状态">S6 异常/故障</td><td data-label="屏幕">显示故障码</td><td data-label="典型电流">—</td><td data-label="进入条件">自检失败、看门狗复位、传感器连续失效</td><td data-label="退出条件">复位恢复 / 进产测</td></tr></tbody></table></div>
+<blockquote><p>电流差异的主因只有一条：<strong>TFT 靠背光发光，亮屏就是&quot;开灯&quot;</strong>。只要背光亮着，不管画什么都在耗电 —— 这是彩屏方案续航难做的根本原因。</p></blockquote>
 <h3 id="3-2-迁移图">3.2 迁移图</h3>
-<div class="flowmap"><div class="flowmap-note">状态迁移（文字版，箭头表示触发条件）</div><div class="flowmap-row"><div class="flowmap-from">S0</div><div class="flowmap-arrows"><div class="flowmap-edge"><span class="flowmap-cond">自检通过</span><span class="flowmap-arrow">→</span><span class="flowmap-to">S1</span></div><div class="flowmap-edge"><span class="flowmap-cond">自检失败(屏/Flash/传感器)</span><span class="flowmap-arrow">→</span><span class="flowmap-to">S6</span></div></div></div><div class="flowmap-row"><div class="flowmap-from">S1</div><div class="flowmap-arrows"><div class="flowmap-edge"><span class="flowmap-cond">按键 / 抬腕 / 消息</span><span class="flowmap-arrow">→</span><span class="flowmap-to">S2</span></div><div class="flowmap-edge"><span class="flowmap-cond">插入充电(VBUS)</span><span class="flowmap-arrow">→</span><span class="flowmap-to">S4</span></div><div class="flowmap-edge"><span class="flowmap-cond">电量&lt;5%</span><span class="flowmap-arrow">→</span><span class="flowmap-to">S5</span></div></div></div><div class="flowmap-row"><div class="flowmap-from">S2</div><div class="flowmap-arrows"><div class="flowmap-edge"><span class="flowmap-cond">无操作5s / 返回</span><span class="flowmap-arrow">→</span><span class="flowmap-to">S1</span></div><div class="flowmap-edge"><span class="flowmap-cond">菜单进入运动</span><span class="flowmap-arrow">→</span><span class="flowmap-to">S3</span></div><div class="flowmap-edge"><span class="flowmap-cond">插入充电(VBUS)</span><span class="flowmap-arrow">→</span><span class="flowmap-to">S4</span></div><div class="flowmap-edge"><span class="flowmap-cond">电量&lt;5%</span><span class="flowmap-arrow">→</span><span class="flowmap-to">S5</span></div></div></div><div class="flowmap-row"><div class="flowmap-from">S3</div><div class="flowmap-arrows"><div class="flowmap-edge"><span class="flowmap-cond">退出运动</span><span class="flowmap-arrow">→</span><span class="flowmap-to">S2</span></div></div></div><div class="flowmap-row"><div class="flowmap-from">S4</div><div class="flowmap-arrows"><div class="flowmap-edge"><span class="flowmap-cond">拔出充电</span><span class="flowmap-arrow">→</span><span class="flowmap-to">S1</span></div></div></div><div class="flowmap-row"><div class="flowmap-from">S5</div><div class="flowmap-arrows"><div class="flowmap-edge"><span class="flowmap-cond">插入充电</span><span class="flowmap-arrow">→</span><span class="flowmap-to">S4</span></div><div class="flowmap-edge"><span class="flowmap-cond">电量耗尽关机</span><span class="flowmap-arrow">→</span><span class="flowmap-to">结束</span></div></div></div><div class="flowmap-row"><div class="flowmap-from">S6</div><div class="flowmap-arrows"><div class="flowmap-edge"><span class="flowmap-cond">复位/重新自检</span><span class="flowmap-arrow">→</span><span class="flowmap-to">S0</span></div></div></div></div>
+<div class="flowmap"><div class="flowmap-note">状态迁移（文字版，箭头表示触发条件）</div><div class="flowmap-row"><div class="flowmap-from">S0</div><div class="flowmap-arrows"><div class="flowmap-edge"><span class="flowmap-cond">自检通过</span><span class="flowmap-arrow">→</span><span class="flowmap-to">S1</span></div><div class="flowmap-edge"><span class="flowmap-cond">自检失败(屏/Flash/触摸/传感器)</span><span class="flowmap-arrow">→</span><span class="flowmap-to">S6</span></div></div></div><div class="flowmap-row"><div class="flowmap-from">S1</div><div class="flowmap-arrows"><div class="flowmap-edge"><span class="flowmap-cond">按键 / 触摸 / 抬腕 / 消息</span><span class="flowmap-arrow">→</span><span class="flowmap-to">S2</span></div><div class="flowmap-edge"><span class="flowmap-cond">插入充电(VBUS)</span><span class="flowmap-arrow">→</span><span class="flowmap-to">S4</span></div><div class="flowmap-edge"><span class="flowmap-cond">电量&lt;5%</span><span class="flowmap-arrow">→</span><span class="flowmap-to">S5</span></div></div></div><div class="flowmap-row"><div class="flowmap-from">S2</div><div class="flowmap-arrows"><div class="flowmap-edge"><span class="flowmap-cond">无操作5s / 返回</span><span class="flowmap-arrow">→</span><span class="flowmap-to">S1</span></div><div class="flowmap-edge"><span class="flowmap-cond">菜单进入运动</span><span class="flowmap-arrow">→</span><span class="flowmap-to">S3</span></div><div class="flowmap-edge"><span class="flowmap-cond">插入充电(VBUS)</span><span class="flowmap-arrow">→</span><span class="flowmap-to">S4</span></div><div class="flowmap-edge"><span class="flowmap-cond">电量&lt;5%</span><span class="flowmap-arrow">→</span><span class="flowmap-to">S5</span></div></div></div><div class="flowmap-row"><div class="flowmap-from">S3</div><div class="flowmap-arrows"><div class="flowmap-edge"><span class="flowmap-cond">退出运动</span><span class="flowmap-arrow">→</span><span class="flowmap-to">S2</span></div></div></div><div class="flowmap-row"><div class="flowmap-from">S4</div><div class="flowmap-arrows"><div class="flowmap-edge"><span class="flowmap-cond">拔出充电</span><span class="flowmap-arrow">→</span><span class="flowmap-to">S1</span></div></div></div><div class="flowmap-row"><div class="flowmap-from">S5</div><div class="flowmap-arrows"><div class="flowmap-edge"><span class="flowmap-cond">插入充电</span><span class="flowmap-arrow">→</span><span class="flowmap-to">S4</span></div><div class="flowmap-edge"><span class="flowmap-cond">电量耗尽关机</span><span class="flowmap-arrow">→</span><span class="flowmap-to">结束</span></div></div></div><div class="flowmap-row"><div class="flowmap-from">S6</div><div class="flowmap-arrows"><div class="flowmap-edge"><span class="flowmap-cond">复位/重新自检</span><span class="flowmap-arrow">→</span><span class="flowmap-to">S0</span></div></div></div></div>
 <h3 id="3-3-迁移的判定权">3.3 迁移的判定权</h3>
 <ul>
-<li><strong>谁能改状态</strong>：只有状态机模块能改，传感器/蓝牙只上报事件（<code>EVT_KEY_SHORT</code>、<code>EVT_HR_READY</code>、<code>EVT_BLE_CONNECTED</code>），避免多处直接改状态导致状态错乱。</li>
+<li><strong>谁能改状态</strong>：只有状态机模块能改，外设与蓝牙只上报事件（<code>EVT_KEY_SHORT</code>、<code>EVT_TOUCH_TAP</code>、<code>EVT_HR_READY</code>、<code>EVT_BLE_CONNECTED</code>），避免多处直接改状态导致状态错乱。</li>
 <li><strong>优先级</strong>：充电插入 &gt; 低电 &gt; 消息 &gt; 用户操作 &gt; 超时回落。高优先级事件可以打断低优先级，反之不行。</li>
 </ul>
 <hr>
@@ -209,30 +224,32 @@
 <h3 id="4-1-开机启动与自检">4.1 开机启动与自检</h3>
 <ol>
 <li><strong>触发</strong>：装入电池上电、充电激活、长按 KEY1 2 s、或看门狗复位。</li>
-<li><strong>时钟与电源</strong>：主控切到内部高速时钟起振，配置系统时钟，再依次打开外设电源（传感器、Flash、面板 LDO）。<strong>背光必须最后开</strong>，等面板初始化完成再点亮，否则开机瞬间会闪一屏雪花。</li>
-<li><strong>读参数区</strong>：从 Flash 参数扇区读校准值（电量曲线、NTC 系数、背光档位、配对信息）。<strong>校验和不对 → 加载默认值并标记&quot;需重新产测&quot;</strong>，不直接死机。</li>
+<li><strong>时钟与电源</strong>：主控切到内部高速时钟起振，配置系统时钟（<strong>RTC 走扬兴 YST310S 32.768 kHz</strong>），再依次打开外设电源（传感器、Flash、面板 LDO、触摸）。<strong>背光必须最后开</strong>，等面板初始化完成再点亮，否则开机瞬间会闪一屏雪花。</li>
+<li><strong>读参数区</strong>：从 Flash 参数扇区读校准值（电量曲线、NTC 系数、背光档位、<strong>触摸基准值</strong>、配对信息）。<strong>校验和不对 → 加载默认值并标记&quot;需重新产测&quot;</strong>，不直接死机。</li>
 <li><strong>外设自检（逐项，带超时）</strong>：</li>
 <ul>
 <li>TFT：硬复位 → 初始化命令序列 → 刷三色测试条，确认 SPI 通路；</li>
 <li>背光：PWM 从 0 缓升到目标档位，确认无过流保护触发；</li>
+<li><strong>CST816D 触摸</strong>：读芯片 ID / 固件版本寄存器 → 读一次基准坐标，确认 IIC 通路与 INT 有效；</li>
 <li>MAX30102：读 Part ID（应为 0x15），读不到 → 心率模块故障；</li>
 <li>QMI8658A：读芯片 ID 寄存器，读不到 → 六轴 IMU 故障；</li>
 <li>SPI Flash：读 JEDEC ID（W25Q 系列典型 0xEF40xx），不匹配 → 存储故障；</li>
+<li><strong>振动马达</strong>：以最低占空比点动 30 ms，确认能起振（听声音或测电流），确认 MOS 未击穿；</li>
 <li>电池电压：ADC 采样，低于 3.3 V → 直接进低电告警，不允许开机跑业务。</li>
 </ul>
-<li><strong>判定</strong>：屏幕和 Flash 是<strong>致命项</strong>（失败 → S6 故障态并闪灯提示）；传感器是<strong>降级项</strong>（失败 → 记录故障码，功能页显示&quot;不可用&quot;，其余功能照常）。</li>
+<li><strong>判定</strong>：屏幕和 Flash 是<strong>致命项</strong>（失败 → S6 故障态并闪灯提示）；<strong>触摸失败降级为按键操作</strong>（仍可用）；传感器是<strong>降级项</strong>（失败 → 记录故障码，功能页显示&quot;不可用&quot;，其余功能照常）。</li>
 <li><strong>恢复上次状态</strong>：从参数区读&quot;上次是否在运动中&quot;&quot;是否配对过&quot;，决定开机进表盘还是直接回运动页。</li>
-<li><strong>进入 S1 息屏待机</strong>，启动 RTC 秒中断与看门狗。</li>
+<li><strong>进入 S1 息屏待机</strong>，启动 RTC 秒中断、触摸低功耗模式与看门狗。</li>
 </ol>
-<blockquote><p>面试点：为什么传感器失败不阻断开机？——手环的第一功能是看时间，传感器坏了不能变砖。</p></blockquote>
+<blockquote><p>面试点：为什么传感器失败不阻断开机？——手环的第一功能是看时间，传感器坏了不能变砖。<strong>触摸坏了也不阻断，自动退回按键操作</strong>，这是同一套思路的延伸。</p></blockquote>
 <h3 id="4-2-按键识别-短按-长按-双击">4.2 按键识别（短按 / 长按 / 双击）</h3>
-<blockquote><p><strong>这版按键换成侧按贴片轻触开关（PTS847MM160SMTR2 LFS），处理逻辑与普通按键有一处关键差别。</strong></p></blockquote>
+<blockquote><p>按键用 <strong>PTS847MM160SMTR2 侧按贴片轻触开关</strong>，它与触摸是<strong>并行的两套输入</strong>：触摸是主操作，按键是备份与快捷入口（触摸失效、戴手套、水下时靠它）。</p></blockquote>
 <ol>
 <li><strong>硬件层</strong>：KEY1、KEY2 一端接 GPIO（上拉），一端接地。按下 = 电平由高变低。侧按结构意味着<strong>按键在壳体侧面</strong>，用户操作时手腕角度会影响按压力度。</li>
 <li><strong>检测方式</strong>：GPIO 配<strong>下降沿中断</strong>，同时该脚具备<strong>低电平唤醒</strong>能力，息屏时按键可以直接把 MCU 从 Sleep 唤醒。</li>
-<li><strong>消抖（与普通按键的差别在这里）</strong>：</li>
+<li><strong>消抖（侧按开关的关键点）</strong>：</li>
 <ul>
-<li>普通贴片轻触开关抖动约 5–10 ms；<strong>这类 LFS 侧按开关行程短、触点动作快，抖动更小但更&quot;脆&quot;</strong>——按压力度稍轻就可能不导通，或在临界点反复通断；</li>
+<li>这类 LFS 侧按开关<strong>行程短、触点动作快，抖动更小但更&quot;脆&quot;</strong>——按压力度稍轻就可能不导通，或在临界点反复通断；</li>
 <li>硬件：并联 100 nF 电容滤毛刺；</li>
 <li>软件：中断里只记时间戳并启动 <strong>20 ms</strong> 定时器，20 ms 后<strong>再读一次电平</strong>，仍为低才认定&quot;真的按下&quot;；</li>
 <li><strong>额外加一条&quot;抬起也确认&quot;</strong>：抬起沿同样要连续稳定 20 ms 才算真抬起，避免临界点抖动被识别成&quot;松手又按下&quot;，产生假的双击。</li>
@@ -247,10 +264,41 @@
 <li><strong>连击</strong>：同一按键 100 ms 内产生两次有效沿 → 判为机械抖动，丢弃第二次。</li>
 </ul>
 </ol>
-<h3 id="4-3-息屏-亮屏-抬腕亮屏">4.3 息屏 / 亮屏 / 抬腕亮屏</h3>
+<h3 id="4-3-触摸交互-cst816s-d">4.3 触摸交互（CST816S/D）</h3>
+<blockquote><p>触摸是这一版的主要交互方式。它和按键并行，但<strong>触摸负责&quot;点哪里&quot;，按键负责&quot;翻/确定/返回&quot;这类固定语义</strong>，两者互补。</p></blockquote>
 <ol>
-<li><strong>亮屏触发源（三选一）</strong>：</li>
+<li><strong>硬件与检测</strong>：CST816S/D 挂在 IIC（地址 0x15），<strong>INT 引脚接 GPIO 中断</strong>。手指按下时 INT 触发 → MCU 唤醒/进入读取流程 → 一次 IIC 读走坐标与手势寄存器（一次读多字节，避免多次起停）。</li>
+<li><strong>息屏下的触摸唤醒</strong>：S1 状态下触摸 IC 进入<strong>低功耗监测模式</strong>（周期扫描、电流在微安级）。手指按下 → INT 触发 → 唤醒 MCU → <strong>先亮屏再处理这次点击</strong>，避免&quot;点了没反应&quot;。</li>
+<li><strong>坐标读取与校准</strong>：</li>
 <ul>
+<li>屏的物理坐标与触摸 IC 的原始坐标方向不一定一致，需要在初始化时做<strong>方向映射</strong>（交换 XY、取反）；</li>
+<li>产测阶段逐台采 4 个角的基准点，算偏移与缩放，写入参数区；<strong>开机读不到校准值就用默认值并标记&quot;未校准&quot;</strong>。</li>
+</ul>
+<li><strong>手势识别</strong>：</li>
+<ul>
+<li><strong>单击</strong>：按下 → 抬起，位移 &lt; 阈值、时长 &lt; 400 ms；</li>
+<li><strong>长按</strong>：按下持续 &gt; 800 ms 且位移 &lt; 阈值 → 触发（如表盘进入编辑）；</li>
+<li><strong>上下左右滑动</strong>：按下到抬起期间，位移超过阈值（如 30 px）且主轴明确 → 判方向；用于翻页、返回、切表盘。</li>
+<li>手势在<strong>触摸驱动内部完成初判</strong>，只向上抛&quot;已识别的手势事件&quot;，不让 LVGL 和业务层各算一遍。</li>
+</ul>
+<li><strong>防误触（这版必须做，否则体验很差）</strong>：</li>
+<ul>
+<li><strong>沾水/汗液</strong>：水膜会让触摸 IC 输出跳变。做法是要求<strong>连续 2 帧坐标稳定</strong>才认可，且检测到大面积突变（多指/水膜特征）时<strong>丢弃该批数据</strong>并等抬起；</li>
+<li><strong>贴脸误触</strong>：抬手看表时脸可能碰到屏。结合 QMI8658A 判断姿态，若表盘朝向脸部且距离运动剧烈，<strong>短暂屏蔽触摸</strong>；</li>
+<li><strong>滑动与点击冲突</strong>：位移一旦超过阈值就锁定为&quot;滑动&quot;，不再判点击，避免滑动结束被误当点击。</li>
+</ul>
+<li><strong>与 LVGL 的对接</strong>：<code>read_cb</code> 里返回&quot;当前是否按下 + 坐标&quot;，LVGL 自己处理控件命中与滚动；手势事件走自定义事件通道，避免和 LVGL 的滚动逻辑打架。</li>
+<li><strong>异常</strong>：</li>
+<ul>
+<li>IIC 读失败连续 3 次 → 复位触摸 IC（拉 RST 或软复位命令）→ 重初始化；仍失败 → <strong>置触摸故障码，自动切到纯按键模式</strong>，业务不中断；</li>
+<li>触摸无响应但 INT 一直有效（IC 挂死）→ 断电重启触摸 IC，并在日志记一次故障。</li>
+</ul>
+</ol>
+<h3 id="4-4-息屏-亮屏-抬腕亮屏">4.4 息屏 / 亮屏 / 抬腕亮屏</h3>
+<ol>
+<li><strong>亮屏触发源（四选一）</strong>：</li>
+<ul>
+<li><strong>触摸</strong>：CST816D INT 中断唤醒（最常用）；</li>
 <li><strong>按键</strong>：KEY 中断唤醒；</li>
 <li><strong>抬腕</strong>：QMI8658A 的 <strong>Motion 中断</strong>唤醒，读加速度与陀螺判断姿态；</li>
 <li><strong>消息/充电/闹钟</strong>：业务事件触发。</li>
@@ -262,39 +310,37 @@
 <li><strong>第二级（唤醒后短暂开陀螺）</strong>：中断触发 → 打开陀螺（±250 dps 量程、100 Hz）→ 连续采 <strong>300–500 ms</strong> → 采完立刻关陀螺。</li>
 <li><strong>判定条件（两条同时成立）</strong>：</li>
 <ul>
-<li><strong>角速度</strong>：在某个主轴上出现<strong>峰值 &gt; 60 °/s</strong>，且方向符合&quot;腕部上翻&quot;（绕前臂轴或横轴）；</li>
+<li><strong>角速度</strong>：在某个主轴上出现<strong>峰值 &gt; 60 °/s</strong>，且方向符合&quot;腕部上翻&quot;；</li>
 <li><strong>重力方向</strong>：重力在表盘法线轴上的投影<strong>由负变正</strong>、幅度 &gt; 0.5 g。</li>
 </ul>
-<li>满足 → 亮屏；<strong>再加 1.0 s 冷却时间</strong>（六轴判据更准，冷却可比三轴方案缩短），防止连续误亮。</li>
-<li><strong>功耗纪律（这条不能省）</strong>：<strong>陀螺默认必须关闭</strong>。陀螺电流是加速度的几十倍，常开会把待机从 0.12 mA 抬到毫安级，<strong>7 天续航直接崩</strong>。只在疑似抬腕的 300–500 ms 窗口内开启，日均摊薄后几乎可忽略。</li>
+<li>满足 → 亮屏；<strong>再加 1.0 s 冷却时间</strong>，防止连续误亮。</li>
+<li><strong>功耗纪律（这条不能省）</strong>：<strong>陀螺默认必须关闭</strong>。陀螺电流是加速度的几十倍，常开会把待机从 0.15 mA 抬到毫安级，<strong>7 天续航直接崩</strong>。只在疑似抬腕的 300–500 ms 窗口内开启，日均摊薄后几乎可忽略。</li>
 </ul>
-<li><strong>亮屏动作（顺序有讲究）</strong>：面板 power on → <strong>先送一帧内容</strong>（此时背光仍关，用户看不到过渡画面）→ 传输完成 → 背光 PWM 从 0 在约 20 ms 内缓升到目标档位 → 启动 5 s 息屏倒计时。</li>
+<li><strong>亮屏动作（顺序有讲究）</strong>：面板 power on → <strong>先送一帧内容</strong>（此时背光仍关，用户看不到过渡画面）→ 传输完成 → 背光 PWM 从 0 在约 20 ms 内缓升到目标档位 → <strong>触摸切到全速扫描模式</strong> → 启动 5 s 息屏倒计时。</li>
 <ul>
 <li>为什么先送帧再开背光：反过来会先亮一块白屏/花屏，视觉上就是&quot;闪一下&quot;。</li>
 <li>为什么缓升而不是直接拉满：背光突加会有浪涌，且亮度突变刺眼。</li>
 </ul>
-<li><strong>息屏判定</strong>：5 s 内无按键、无抬腕、无新消息 → 息屏，顺序同样是<strong>先灭后关</strong>：背光 PWM 立刻降到 0 → 面板发 display off → 面板进 sleep → 关 SPI 时钟。</li>
-<ul>
-<li><strong>TFT 没有 OLED 的电荷泵</strong>，息屏漏电主要来自面板 sleep 电流与背光是否彻底关断，实测要盯这两点。</li>
-</ul>
+<li><strong>息屏判定</strong>：5 s 内无按键、无触摸、无抬腕、无新消息 → 息屏，顺序同样是<strong>先灭后关</strong>：背光 PWM 立刻降到 0 → 面板发 display off → 面板进 sleep → <strong>触摸切回低功耗监测</strong> → 关 SPI 时钟。</li>
 <li><strong>静态画面保护</strong>：LCD 长时间显示同一静态画面会有轻微残像（image sticking），表盘每 30 min 做一次 1 px 的整体偏移，息屏时彻底关背光。</li>
-<li><strong>异常</strong>：若 30 s 内抬腕触发 &gt; 8 次（明显误判），自动把抬腕灵敏度下调一档并记日志。</li>
+<li><strong>异常</strong>：若 30 s 内抬腕触发 &gt; 8 次（明显误判），自动把抬腕灵敏度下调一档并记日志；若触摸唤醒过于频繁（口袋/被子误触），提示用户或临时调低触摸灵敏度。</li>
 </ol>
-<h3 id="4-4-表盘与菜单-lvgl-彩屏分块刷新">4.4 表盘与菜单（LVGL + 彩屏分块刷新）</h3>
+<h3 id="4-5-表盘与菜单-lvgl-触摸-按键双输入">4.5 表盘与菜单（LVGL + 触摸/按键双输入）</h3>
 <blockquote><p>界面<strong>全部用 LVGL 编写</strong>：表盘、菜单、消息、充电、升级进度都是 LVGL 的 screen/widget，不在业务代码里手写画点函数。</p></blockquote>
 <ol>
-<li><strong>显示驱动</strong>：ST7735S 走 <strong>4 线 SPI</strong>，采用<strong>窗口寻址</strong>（<code>CASET</code> 设列范围、<code>RASET</code> 设行范围、<code>RAMWR</code> 写像素），一次只更新一个矩形区域，而不是整屏重刷。</li>
-<li><strong>核心约束：不做全帧缓冲</strong>。128×160×2 B = <strong>40 KB</strong>，64 KB 塞得下但只剩 24 KB 给协议栈与算法，反而更紧，因此<strong>仍走分块</strong>：</li>
+<li><strong>显示驱动</strong>：屏走 <strong>4 线 SPI</strong>，采用<strong>窗口寻址</strong>（<code>CASET</code> 设列范围、<code>RASET</code> 设行范围、<code>RAMWR</code> 写像素），一次只更新一个矩形区域，而不是整屏重刷。</li>
+<li><strong>核心约束：不做全帧缓冲</strong>。128×160×2 B = <strong>40 KB</strong>，64 KB 塞得下但只剩 24 KB 给协议栈与算法，反而更紧，因此<strong>走分块</strong>：</li>
 <ul>
 <li>方案：<strong>LVGL partial buffer 模式</strong>，缓冲取 <strong>128×40×2 ≈ 10 KB</strong>（每帧分 4 块）；</li>
-<li>若后续功能吃紧，可回落到 128×20×2 ≈ <strong>5 KB</strong>（每帧分 8 块），代价是 flush 次数翻倍、刷新稍慢；</li>
+<li>若后续功能吃紧，可把缓冲降到 128×20×2 ≈ <strong>5 KB</strong>（每帧分 8 块），代价是 flush 次数翻倍、刷新稍慢；</li>
 <li>关键配置：<code>lv_disp_draw_buf_init</code> 只给这一小块，<strong>不做全帧申请</strong>，把 RAM 留给协议栈与算法。</li>
 </ul>
-<li><strong>LVGL 移植的四件事（我实际做的部分）</strong>：</li>
+<li><strong>LVGL 移植的五件事（我实际做的部分）</strong>：</li>
 <ul>
-<li><strong>显示端口</strong>：实现 <code>flush_cb</code>，把 LVGL 画好的区域坐标换算成 ST7735S 的窗口命令，启动 SPI 发送，<strong>发送完成回调里再调 <code>lv_disp_flush_ready</code></strong>（不能在函数返回前就 ready，否则 LVGL 立刻复用缓冲，画面会撕裂）；</li>
+<li><strong>显示端口</strong>：实现 <code>flush_cb</code>，把 LVGL 画好的区域坐标换算成屏的窗口命令，启动 SPI 发送，<strong>发送完成回调里再调 <code>lv_disp_flush_ready</code></strong>（不能在函数返回前就 ready，否则 LVGL 立刻复用缓冲，画面会撕裂）；</li>
+<li><strong>触摸输入设备</strong>：注册 <strong>pointer 类型</strong> indev，<code>read_cb</code> 从 CST816D 取坐标与按下状态；</li>
+<li><strong>按键输入设备</strong>：两个侧按包装成 <strong>keypad 类型</strong> indev，用 <code>lv_group</code> 管理焦点，实现&quot;下翻 / 确认 / 返回&quot;；</li>
 <li><strong>心跳</strong>：用 1 ms 定时器给 <code>lv_tick_inc</code>，主循环里调 <code>lv_timer_handler</code>；</li>
-<li><strong>输入设备</strong>：把两个按键包装成 LVGL 的 <strong>keypad 输入设备</strong>，用 <code>lv_group</code> 管理焦点，实现&quot;下翻 / 确认 / 返回&quot;；</li>
 <li><strong>字库与图片</strong>：中文点阵与图标不编进固件，改为从 Flash 按需读取的自定义字体驱动 + 行缓存，避免固件体积和 RAM 双超。</li>
 </ul>
 <li><strong>刷屏链路</strong>：</li>
@@ -305,13 +351,46 @@
 <li>关键点：<strong>CPU 不参与逐像素搬运</strong>，否则 10 KB 靠软件写寄存器会把主循环堵死。</li>
 </ul>
 <li><strong>帧率与带宽</strong>：20 MHz SPI 下整帧约 16 ms，分块后单块约 4 ms。目标 <strong>20–30 fps</strong>，动画 20–25 fps 即可。不做 60 fps —— 功耗和总线占用都不划算。</li>
-<li><strong>内存与碎片</strong>：LVGL 用<strong>静态内存池</strong>（<code>LV_MEM_SIZE</code> 固定为 16 KB），不接 <code>malloc</code>；页面切换时复用已有对象（<code>lv_obj_clean</code> 而非反复创建销毁），防止长时间运行后碎片化导致分配失败。<strong>即便有 64 KB，这一条仍是必须。</strong></li>
-<li><strong>表盘切换</strong>：双击 KEY2 循环切换 3 套彩色表盘，选择结果写入参数区，下次开机沿用。</li>
-<li><strong>菜单结构</strong>：一级菜单（运动 / 心率 / 血氧 / 消息 / 设置 / 关于），彩屏采用<strong>图标 + 文字两列</strong>布局；KEY2 下翻、KEY1 确认、长按 KEY1 返回上级。</li>
+<li><strong>内存与碎片</strong>：LVGL 用<strong>静态内存池</strong>（<code>LV_MEM_SIZE</code> 固定为 16 KB），不接 <code>malloc</code>；页面切换时复用已有对象（<code>lv_obj_clean</code> 而非反复创建销毁），防止长时间运行后碎片化导致分配失败。<strong>在 64 KB 上这一条仍是必须。</strong></li>
+<li><strong>触摸与按键的分工</strong>：</li>
+<ul>
+<li><strong>触摸</strong>：点图标、点列表项、上下滑动翻页、左右滑动返回；</li>
+<li><strong>按键</strong>：KEY2 下翻、KEY1 确认、长按 KEY1 返回上级、长按 KEY1 关机；</li>
+<li>两者操作同一套 <code>lv_group</code> 焦点，避免&quot;触摸改了状态但焦点没跟上&quot;。</li>
+</ul>
+<li><strong>表盘切换</strong>：双击 KEY2 或表盘上左右滑动切换 3 套彩色表盘，选择结果写入参数区，下次开机沿用。</li>
+<li><strong>菜单结构</strong>：一级菜单（运动 / 心率 / 血氧 / 消息 / 设置 / 关于），彩屏采用<strong>图标 + 文字两列</strong>布局。</li>
 <li><strong>背光档位</strong>：5 档 PWM（10% / 25% / 50% / 75% / 100%）；运动模式自动降到 40%；夜间时段（22:00–06:00）默认最低档。</li>
 <li><strong>异常</strong>：SPI 连续 3 次写失败 → 尝试总线解锁（9 个 SCL 脉冲）→ 重新初始化面板；仍失败 → 置屏故障码，<strong>业务继续跑</strong>（数据照常记录，等恢复后补显示）。</li>
 </ol>
-<h3 id="4-5-心率测量-max30102">4.5 心率测量（MAX30102）</h3>
+<h3 id="4-6-振动提醒-0827-马达-ao3400a">4.6 振动提醒（0827 马达 + AO3400A）</h3>
+<blockquote><p>振动是这版新增的触觉反馈通道。<strong>它和屏幕不一样：屏幕靠&quot;看&quot;，振动靠&quot;碰&quot;，所以它承担的是&quot;不看屏也要知道&quot;的场景。</strong></p></blockquote>
+<ol>
+<li><strong>硬件驱动链</strong>：MCU GPIO → <strong>AO3400A 栅极</strong>（串限流电阻、栅极下拉到地）→ MOS 导通 → 0827 马达通电 → 振动。</li>
+<ul>
+<li><strong>为什么不用 GPIO 直驱</strong>：0827 马达工作电流在<strong>几十 mA 量级</strong>，MCU 的 GPIO 驱动能力远不够，必须用 MOS 做低边开关。</li>
+<li><strong>感性负载必须加续流二极管</strong>：马达断电瞬间产生反向电动势，没有续流会击穿 AO3400A。</li>
+</ul>
+<li><strong>强度控制</strong>：用 <strong>PWM 调占空比</strong>控制振动强弱。注意<strong>马达有启动电压阈值</strong>——占空比低于约 40% 可能根本不转，只是&quot;嗡嗡&quot;不振动，所以档位要按实测校准，不能线性外推。</li>
+<li><strong>典型振动模式</strong>：</li>
+</ol>
+<div class="table-wrap"><table><thead><tr><th>场景</th><th>模式</th><th>说明</th></tr></thead><tbody><tr><td data-label="场景">消息/来电</td><td data-label="模式">短-短两下</td><td data-label="说明">区别于闹钟的单次长振</td></tr><tr><td data-label="场景">闹钟</td><td data-label="模式">长振 2 s</td><td data-label="说明">必须能叫醒</td></tr><tr><td data-label="场景">久坐提醒</td><td data-label="模式">单次短振</td><td data-label="说明">轻提示，不打扰</td></tr><tr><td data-label="场景">目标达成</td><td data-label="模式">短-长-短</td><td data-label="说明">正反馈信号</td></tr><tr><td data-label="场景">充电插入</td><td data-label="模式">单次短振</td><td data-label="说明">确认已插好</td></tr><tr><td data-label="场景">低电告警</td><td data-label="模式">两次短振</td><td data-label="说明">与其他提醒区分</td></tr></tbody></table></div>
+<ol>
+<li><strong>触发流程</strong>：业务事件（消息到达/闹钟到点/久坐计时满）→ 振动服务查&quot;当前是否静音 / 是否在运动中&quot; → 查振动模式表 → 启动 PWM 序列（用软件定时器排&quot;振-停-振&quot;）→ 序列跑完自动关断 GPIO。</li>
+<li><strong>峰值电流联动（这版必须处理）</strong>：马达启动瞬间电流冲击会<strong>拉低电池电压</strong>，如果同时背光高亮 + BLE 发射，可能触发误低电关机。</li>
+<ul>
+<li><strong>规则一</strong>：振动与背光软启动错开，不同时上冲；</li>
+<li><strong>规则二</strong>：低电（&lt; 10%）时<strong>禁用振动</strong>，只保留屏幕提示；</li>
+<li><strong>规则三</strong>：振动期间的电池电压采样<strong>标记为无效</strong>，不参与低电判定（否则一次振动就误报低电）。</li>
+</ul>
+<li><strong>异常</strong>：</li>
+<ul>
+<li>振动时若检测到电池电压跌破 3.2 V → 立即中止振动序列并记日志；</li>
+<li>马达开路/短路：点动时若电流采样异常（或声音异常）→ 置马达故障码，<strong>振动功能降级为无</strong>，其余功能照常；</li>
+<li>连续振动超过 5 s 强制关断，防止软件卡死导致马达长转烧毁。</li>
+</ul>
+</ol>
+<h3 id="4-7-心率测量-max30102">4.7 心率测量（MAX30102）</h3>
 <ol>
 <li><strong>触发</strong>：进入心率页、运动模式自动开启、或后台每 10 min 自动测一次。</li>
 <li><strong>佩戴检测（先判有没有人戴）</strong>：读 MAX30102 的<strong>红外通道 DC 值</strong>（LED 电流固定时），DC 低于阈值 → 判定未佩戴，直接提示&quot;请佩戴&quot;，<strong>不点灯不测量</strong>（省电，也避免空测出错误心率）。</li>
@@ -325,11 +404,11 @@
 <li>峰值检测：相邻峰间隔 → 瞬时心率；取 8 个间隔做中值滤波，剔除偏差 &gt; 20% 的野点；</li>
 <li>输出：心率值 + 置信度，置信度不足时界面显示&quot;--&quot;而不是硬给一个数。</li>
 </ul>
-<li><strong>结果处理</strong>：有效值写入缓存并每分钟落盘一次；心率超限（静息 &gt; 120 bpm 或 &lt; 40 bpm 持续 3 min）→ 触发异常提醒。</li>
+<li><strong>结果处理</strong>：有效值写入缓存并每分钟落盘一次；心率超限（静息 &gt; 120 bpm 或 &lt; 40 bpm 持续 3 min）→ 触发<strong>振动 + 屏幕</strong>双重提醒。</li>
 <li><strong>退出</strong>：离开页面即关 LED 与 INT，恢复正常低功耗。</li>
 <li><strong>异常</strong>：连续 5 s 无有效峰 → 提示&quot;测量失败，请贴紧手腕&quot;；LED 开路/短路（读寄存器异常）→ 置故障码。</li>
 </ol>
-<h3 id="4-6-血氧测量-spo">4.6 血氧测量（SpO₂）</h3>
+<h3 id="4-8-血氧测量-spo">4.8 血氧测量（SpO₂）</h3>
 <ol>
 <li><strong>前提</strong>：血氧必须在<strong>静止</strong>下测（运动伪影会让 R 值完全失真），进入页面先做 5 s 静止判定（QMI8658A 加速度方差低于阈值）。</li>
 <li><strong>采集</strong>：红光与红外<strong>交替点亮</strong>，分别得到两路 PPG 的 AC（脉动分量峰峰值）与 DC（直流分量）。</li>
@@ -338,16 +417,17 @@
 <li><strong>结果</strong>：显示 SpO₂ 与脉率；&lt; 90% 标红提示。<strong>明确告知&quot;非医疗诊断&quot;</strong>，这是消费类手环的合规红线。</li>
 <li><strong>异常</strong>：手腕移动、漏光、佩戴过松 → 提示重测，不输出结果。</li>
 </ol>
-<h3 id="4-7-温度测量-ntc">4.7 温度测量（NTC）</h3>
+<h3 id="4-9-温度测量-ntc">4.9 温度测量（NTC）</h3>
 <ol>
 <li><strong>器件与接法</strong>：NTC 10K（B=3950）与 10 kΩ 上拉电阻分压，中点接 <strong>ADC 通道</strong>。</li>
 <li><strong>采样</strong>：连续采 8 次，去掉最大最小各 1 个，其余取平均；采样瞬间才打开 ADC，采完关闭。</li>
 <li><strong>换算</strong>：由分压比算出 NTC 阻值 → 按 B 值公式或<strong>分段查表 + 线性插值</strong>换算成温度（查表更省算力，也便于产线标定）。</li>
 <li><strong>用途一：体温趋势</strong>。手环贴腕测的是<strong>皮肤温度</strong>，与核心体温差 1–2 ℃，所以只做&quot;趋势&quot;展示，不标&quot;体温 36.5 ℃&quot;。</li>
 <li><strong>用途二：补偿</strong>。NTC 读数用于修正心率/血氧的基线漂移（低温时末梢血流差，信号弱）。</li>
+<li><strong>用途三：充电与振动的温度保护</strong>。充电时温度 &gt; 45 ℃ 提示暂停；振动持续期间也监测温升。</li>
 <li><strong>异常</strong>：ADC 读数贴 0 或满量程（NTC 开路/短路）→ 置传感器故障码，温度显示&quot;--&quot;，其余功能不受影响。</li>
 </ol>
-<h3 id="4-8-计步">4.8 计步</h3>
+<h3 id="4-10-计步">4.10 计步</h3>
 <ol>
 <li><strong>数据源</strong>：QMI8658A 的加速度通道，ODR 50 Hz，±2 g 量程（分辨率够，且省电）。<strong>计步只用加速度，不用陀螺</strong>——陀螺全程关闭，只在抬腕判定时短暂开启。</li>
 <li><strong>第一级：静止/运动判定</strong>。算合加速度模值 <code>a = √(ax²+ay²+az²)</code>，与 1 g 比较；滑动窗口（1 s）内方差低于阈值 → 静止，<strong>不计步也不唤醒算法</strong>（这是省电关键）。</li>
@@ -359,23 +439,24 @@
 </ul>
 <li><strong>第三级：步态校验</strong>。连续 4 步节律稳定（间隔方差小）才计入步数，避免抖手、拍手被误计。</li>
 <li><strong>落盘</strong>：步数按分钟聚合，写 Flash 历史区；同时更新当日总步数、卡路里（按步数 × 体重系数估算）、距离（步数 × 步长，步长用身高参数）。</li>
+<li><strong>联动</strong>：达到每日目标 → 触发&quot;目标达成&quot;振动模式 + 屏幕提示。</li>
 <li><strong>异常</strong>：QMI8658A 通信失败 → 计步停更但保留历史，界面显示&quot;--&quot;。</li>
 </ol>
-<h3 id="4-9-消息提醒">4.9 消息提醒</h3>
+<h3 id="4-11-消息提醒-屏-振动双通道">4.11 消息提醒（屏 + 振动双通道）</h3>
 <ol>
 <li><strong>来源</strong>：手机通过 BLE 的<strong>自定义 GATT 服务</strong>下发消息（来电、短信、微信等），带类型、标题/内容摘要、时间戳。</li>
 <li><strong>接收</strong>：协议栈回调收到数据 → 校验长度与类型 → 放入消息队列（<strong>不在回调里做显示</strong>）。</li>
 <li><strong>提醒动作</strong>：按当前状态决定——</li>
 <ul>
-<li>S1 息屏：<strong>直接亮屏</strong>并弹出消息卡片；</li>
-<li>S2 亮屏：<strong>不抢占当前页面</strong>，只在顶部显示一个小图标，用户按键才进入；</li>
-<li>S3 运动：只记录不打扰（运动中弹窗会打断配速显示）。</li>
+<li>S1 息屏：<strong>振动 + 直接亮屏</strong>弹出消息卡片；</li>
+<li>S2 亮屏：<strong>不抢占当前页面</strong>，只振动一次并在顶部显示小图标，用户点击才进入；</li>
+<li>S3 运动：只记录不打扰（运动中弹窗会打断配速显示），静默存起来。</li>
 </ul>
 <li><strong>存储</strong>：最多缓存 10 条，超出<strong>覆盖最旧</strong>（Flash 环形队列，先写后擦，防掉电丢数据）。</li>
-<li><strong>已读与清理</strong>：进入消息页即标记已读；清空时整块扇区擦除。</li>
+<li><strong>已读与清理</strong>：进入消息页即标记已读；清空时整块扇区擦除。<strong>触摸点击&quot;全部已读&quot;或滑动删除单条</strong>。</li>
 <li><strong>异常</strong>：内容超长 → 截断显示并加省略号（128 px 宽下，16 px 字一行 8 个汉字、12 px 字一行 10 个，最多 4 行）；非 UTF-8 编码 → 丢弃并回一条&quot;不支持&quot;。</li>
 </ol>
-<h3 id="4-10-蓝牙广播-配对-连接">4.10 蓝牙广播 / 配对 / 连接</h3>
+<h3 id="4-12-蓝牙广播-配对-连接">4.12 蓝牙广播 / 配对 / 连接</h3>
 <ol>
 <li><strong>广播</strong>：上电后进入可连接广播，广播包里带设备名与自定义 Service UUID；广播间隔分两档——<strong>快档 100 ms 持续 30 s</strong>（便于手机快速发现），之后转<strong>慢档 1 s</strong>（省电）。</li>
 <li><strong>配对绑定</strong>：手机发起连接 → 走配对流程（Just Works 或 PIN）→ 绑定信息（对端地址 + 密钥）<strong>存 Flash 参数区</strong>，下次直接重连不再配对。</li>
@@ -386,12 +467,13 @@
 <li>健康数据服务（心率、血氧、步数、温度，支持 Notify）；</li>
 <li>历史数据服务（读 + 分包）；</li>
 <li>OTA 服务（控制点 + 数据通道）；</li>
-<li>自定义控制服务（找手环、设置时间、设置目标）。</li>
+<li>自定义控制服务（找手环、设置时间、设置目标、<strong>触发振动/静音设置</strong>）。</li>
 </ul>
 <li><strong>数据上报</strong>：心率等实时值用 <strong>Notify</strong> 主动推送；步数等用 Read + 定时 Notify。</li>
+<li><strong>找手环</strong>：App 下发&quot;找手环&quot;命令 → 手环<strong>振动 + 亮屏</strong>，即使用户没戴也能靠振动找到。这条是振动的典型用法。</li>
 <li><strong>异常</strong>：连接建立后 10 s 内没完成服务发现 → 主动断开重来；协议栈忙时收到新命令 → 回&quot;忙&quot;状态码而不是丢弃。</li>
 </ol>
-<h3 id="4-11-历史数据同步">4.11 历史数据同步</h3>
+<h3 id="4-13-历史数据同步">4.13 历史数据同步</h3>
 <ol>
 <li><strong>数据组织</strong>：Flash 里按<strong>分钟</strong>存一条紧凑记录（时间戳 + 心率 + 步数增量 + 温度 + 状态位），一条 16 字节，512 KB 历史区可存约 3.2 万条（约 22 天），实际按<strong>环形覆盖</strong>保留最近 7 天。</li>
 <li><strong>写策略</strong>：先在 RAM 缓冲（攒够一页或满 1 min）再整块写，减少擦写次数；<strong>写指针 + 记录计数</strong>双写校验，掉电后靠计数判断断点。</li>
@@ -406,7 +488,7 @@
 <li><strong>流控</strong>：若发送缓冲将满 → 暂停读取 Flash，等协议栈腾出空间（防止丢包）。</li>
 <li><strong>异常</strong>：某包重传 3 次仍失败 → 中止同步并记录断点，等下次连接；Flash 读失败 → 跳过该扇区并上报坏块数。</li>
 </ol>
-<h3 id="4-12-断线重连">4.12 断线重连</h3>
+<h3 id="4-14-断线重连">4.14 断线重连</h3>
 <ol>
 <li><strong>断开原因分类</strong>：主动断开（用户/手环发起）、链路超时（信号弱）、对端消失（手机走远/关机）、异常复位。</li>
 <li><strong>重连策略（分级退避）</strong>：</li>
@@ -419,7 +501,7 @@
 <li><strong>状态可见</strong>：屏幕状态栏显示连接图标（已连/未连），断连 3 次以上提示&quot;请重新打开 App&quot;。</li>
 <li><strong>异常</strong>：连续重连失败导致射频长时间工作 → 计入功耗看门狗，超限则强制进慢广播。</li>
 </ol>
-<h3 id="4-13-ota-升级-含回退">4.13 OTA 升级（含回退）</h3>
+<h3 id="4-15-ota-升级-含回退">4.15 OTA 升级（含回退）</h3>
 <ol>
 <li><strong>分区设计</strong>：Flash 分<strong>运行区</strong>与<strong>备份区</strong>（512 KB 各一份）；参数区单独一小块，升级不覆盖参数。<strong>备份区大小直接决定了运行区的上限</strong>，所以字库资源区不能无限膨胀。</li>
 <li><strong>升级前检查（三道闸）</strong>：</li>
@@ -437,13 +519,13 @@
 <li>标志有效但校验失败 → <strong>丢弃备份区，保留原固件启动</strong>（这就是&quot;失败回退&quot;）；</li>
 <li>新固件启动后写&quot;启动成功&quot;标志；若连续 3 次启动未置成功标志（跑飞/看门狗循环）→ Bootloader 判定新固件异常，<strong>自动回滚到旧固件</strong>。</li>
 </ul>
-<li><strong>异常兜底</strong>：升级过程中掉电 → 备份区不完整但标志未置位，下次启动仍跑旧固件，用户重升级即可；升级中按键无响应是<strong>设计如此</strong>（避免误触中断）。</li>
+<li><strong>异常兜底</strong>：升级过程中掉电 → 备份区不完整但标志未置位，下次启动仍跑旧固件，用户重升级即可；升级中按键与触摸均无响应是<strong>设计如此</strong>（避免误触中断）。</li>
 <li><strong>版本管理</strong>：升级成功后保留旧固件一份，允许 App 下发&quot;回滚&quot;命令。</li>
 </ol>
-<h3 id="4-14-充电检测与电量计">4.14 充电检测与电量计</h3>
+<h3 id="4-16-充电检测与电量计">4.16 充电检测与电量计</h3>
 <ol>
 <li><strong>插入检测</strong>：充电触点接入 → 充电管理 IC 的 <strong>CHRG 状态脚</strong>拉低（充电中）/ <strong>STDBY 拉低</strong>（充满），两个状态脚接 GPIO；同时 VBUS 分压接 ADC 做<strong>双重确认</strong>（防止状态脚抖动误判）。</li>
-<li><strong>插入动作</strong>：GPIO 中断唤醒 → 状态机进 S4 → 亮屏播充电动画 → 若在运动中则暂停记录。</li>
+<li><strong>插入动作</strong>：GPIO 中断唤醒 → 状态机进 S4 → <strong>短振一次</strong>（触觉确认已插好）+ 亮屏播充电动画 → 若在运动中则暂停记录。</li>
 <li><strong>充满判定</strong>：STDBY 有效且充电电流降到截止值 → 显示&quot;已充满&quot;，停动画（省电，也避免长期亮屏烧屏）。</li>
 <li><strong>拔出检测</strong>：VBUS 电压消失 → 回退到插入前的状态（记住进入充电前的状态，退出时恢复）。</li>
 <li><strong>电量估算</strong>：</li>
@@ -455,76 +537,87 @@
 <li><strong>显示</strong>：电量分 5 档图标 + 百分比；每 1% 变化才刷屏，避免频繁刷新。</li>
 <li><strong>异常</strong>：充电 4 h 未充满 → 判定异常（充电 IC 故障或电池异常），提示并停止动画；温度 &gt; 45 ℃ 时提示&quot;温度过高，暂停充电&quot;（NTC 参与）。</li>
 </ol>
-<h3 id="4-15-低电保护与关机">4.15 低电保护与关机</h3>
+<h3 id="4-17-低电保护与关机">4.17 低电保护与关机</h3>
 <ol>
 <li><strong>分级阈值</strong>：</li>
 <ul>
 <li><strong>20%</strong>：提示一次&quot;电量低&quot;，关闭后台自动心率，<strong>背光降到 50% 档</strong>；</li>
-<li><strong>10%</strong>：关闭蓝牙广播、关闭抬腕亮屏，<strong>背光降到 25% 档</strong>，只保留时间页；</li>
+<li><strong>10%</strong>：关闭蓝牙广播、关闭抬腕亮屏、<strong>禁用振动</strong>，<strong>背光降到 25% 档</strong>，只保留时间页；</li>
 <li><strong>5%</strong>：进 S5，屏幕显示低电图标，<strong>背光锁 10% 档</strong>，禁止启动运动/血氧/OTA；</li>
 <li><strong>3.4 V（约 1–2%）</strong>：保存现场（步数、参数落盘）→ 关背光与面板 → 关外设电源 → 进入最深睡眠/关机。</li>
 </ul>
 <li><strong>保存顺序</strong>：先写历史数据 → 再写参数 → 最后置关机标志，<strong>任何一步失败都重试 3 次</strong>，防止丢数据。</li>
 <li><strong>充电唤醒</strong>：关机态下 VBUS 插入 → 硬件唤醒 → 检查电压足够 → 正常开机。</li>
-<li><strong>异常</strong>：电压骤降（大电流瞬时拉低）→ 用<strong>去抖 + 连续 3 次采样</strong>确认，避免误关机；背光开启瞬间的浪涌最容易触发误判，所以背光要软启动。</li>
+<li><strong>异常</strong>：电压骤降（大电流瞬时拉低）→ 用<strong>去抖 + 连续 3 次采样</strong>确认，避免误关机；<strong>背光开启与马达启动的浪涌最容易触发误判</strong>，所以背光要软启动，且振动期间的电量采样标记为无效。</li>
 </ol>
-<h3 id="4-16-低功耗管理-彩屏-250-mah-怎么守住-7-天">4.16 低功耗管理（彩屏 + 250 mAh 怎么守住 7 天）</h3>
-<blockquote><p><strong>这题的核心</strong>：彩屏背光 + 250 mAh 电池。按 7 天标称，日均预算上限是 <strong>35.7 mAh/天</strong>（250 ÷ 7）；实际排到 <strong>22.7 mAh/天</strong>，留出约 36% 余量。<strong>余量不是浪费，是用来覆盖&quot;用户实际亮屏更长&quot;和&quot;电池低温衰减&quot;这两个现实偏差的</strong> —— 没有余量的方案，标称值一测就崩。</p></blockquote>
+<h3 id="4-18-低功耗管理-彩屏-250-mah-怎么守住-7-天">4.18 低功耗管理（彩屏 + 250 mAh 怎么守住 7 天）</h3>
+<blockquote><p><strong>这题的核心</strong>：彩屏背光 + 振动 + 250 mAh 电池。按 7 天标称，日均预算上限是 <strong>35.7 mAh/天</strong>（250 ÷ 7）；实际排到 <strong>23.6 mAh/天</strong>，留出约 34% 余量。<strong>余量不是浪费，是用来覆盖&quot;用户实际亮屏更长&quot;&quot;振动用得多&quot;和&quot;电池低温衰减&quot;这些现实偏差的</strong> —— 没有余量的方案，标称值一测就崩。</p></blockquote>
 <ol>
 <li><strong>手段清单（按优先级排）</strong>：</li>
 <ul>
 <li><strong>① 背光管理是第一优先级</strong>：息屏立刻把 PWM 拉到 0 并让面板进 sleep。这不是&quot;优化项&quot;，是<strong>能不能达标的前提</strong>——亮屏电流是待机的百倍量级；</li>
 <li>② <strong>背光分档 + 场景降档</strong>：交互 50%、运动 40%、夜间默认最低档、低电逐级压；</li>
-<li>③ <strong>缩短亮屏时长</strong>：无操作 5 s 息屏；消息提示显示 3 s 自动熄；</li>
-<li>④ <strong>刷屏只刷脏区域</strong>，静止画面<strong>完全不刷</strong>（TFT 静态不刷新不耗 SPI 带宽，但背光照样耗电，所以关键仍在关背光）；</li>
-<li>⑤ 传感器进 suspend、Flash 进 deep power-down、SPI 时钟在空闲时关闭；</li>
-<li>⑥ 未用的 GPIO 配为模拟输入（防浮空漏电）；</li>
-<li>⑦ 广播间隔自适应、连接间隔按场景切换；</li>
-<li>⑧ 心率由&quot;连续测量&quot;改为&quot;定时点测&quot;；</li>
-<li>⑨ 空闲即进 Sleep，只留 RTC 与中断唤醒源。</li>
+<li>③ <strong>触摸分状态功耗</strong>：息屏走低功耗监测（微安级），亮屏才切全速扫描；</li>
+<li>④ <strong>缩短亮屏时长</strong>：无操作 5 s 息屏；消息提示显示 3 s 自动熄；</li>
+<li>⑤ <strong>刷屏只刷脏区域</strong>，静止画面<strong>完全不刷</strong>；</li>
+<li>⑥ 传感器进 suspend、Flash 进 deep power-down、SPI 时钟在空闲时关闭、陀螺按需开；</li>
+<li>⑦ 未用的 GPIO 配为模拟输入（防浮空漏电）；</li>
+<li>⑧ 广播间隔自适应、连接间隔按场景切换；</li>
+<li>⑨ 心率由&quot;连续测量&quot;改为&quot;定时点测&quot;；</li>
+<li>⑩ 空闲即进 Sleep，只留 RTC 与四个中断唤醒源。</li>
 </ul>
 <li><strong>功耗预算（250 mAh / 目标 7 天 → 预算上限 35.7 mAh/天）</strong>：</li>
 </ol>
-<div class="table-wrap"><table><thead><tr><th>场景</th><th>日均时长</th><th>典型电流</th><th>日耗电</th></tr></thead><tbody><tr><td data-label="场景">息屏待机（RTC + 慢广播 + 面板 sleep）</td><td data-label="日均时长">22.3 h</td><td data-label="典型电流">0.12 mA</td><td data-label="日耗电">2.7 mAh</td></tr><tr><td data-label="场景">亮屏交互（背光 50% 档）</td><td data-label="日均时长">0.6 h</td><td data-label="典型电流">16 mA</td><td data-label="日耗电">9.6 mAh</td></tr><tr><td data-label="场景">心率点测</td><td data-label="日均时长">0.4 h</td><td data-label="典型电流">8 mA</td><td data-label="日耗电">3.2 mAh</td></tr><tr><td data-label="场景">运动模式（背光 40% 档）</td><td data-label="日均时长">0.5 h</td><td data-label="典型电流">12 mA</td><td data-label="日耗电">6.0 mAh</td></tr><tr><td data-label="场景">BLE 连接/同步</td><td data-label="日均时长">0.2 h</td><td data-label="典型电流">6 mA</td><td data-label="日耗电">1.2 mAh</td></tr><tr><td data-label="场景"><strong>合计</strong></td><td data-label="日均时长">24 h</td><td data-label="典型电流">—</td><td data-label="日耗电"><strong>≈ 22.7 mAh/天</strong></td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>场景</th><th>日均时长</th><th>典型电流</th><th>日耗电</th></tr></thead><tbody><tr><td data-label="场景">息屏待机（RTC + 慢广播 + 面板 sleep + 触摸低功耗监测）</td><td data-label="日均时长">22.3 h</td><td data-label="典型电流">0.15 mA</td><td data-label="日耗电">3.3 mAh</td></tr><tr><td data-label="场景">亮屏交互（背光 50% 档，含触摸全速扫描）</td><td data-label="日均时长">0.6 h</td><td data-label="典型电流">16 mA</td><td data-label="日耗电">9.6 mAh</td></tr><tr><td data-label="场景">心率点测</td><td data-label="日均时长">0.4 h</td><td data-label="典型电流">8 mA</td><td data-label="日耗电">3.2 mAh</td></tr><tr><td data-label="场景">运动模式（背光 40% 档）</td><td data-label="日均时长">0.5 h</td><td data-label="典型电流">12 mA</td><td data-label="日耗电">6.0 mAh</td></tr><tr><td data-label="场景">BLE 连接/同步</td><td data-label="日均时长">0.2 h</td><td data-label="典型电流">6 mA</td><td data-label="日耗电">1.2 mAh</td></tr><tr><td data-label="场景">振动提醒（日均约 40 次 × 0.4 s）</td><td data-label="日均时长">—</td><td data-label="典型电流">70 mA（瞬时）</td><td data-label="日耗电">0.3 mAh</td></tr><tr><td data-label="场景"><strong>合计</strong></td><td data-label="日均时长">24 h</td><td data-label="典型电流">—</td><td data-label="日耗电"><strong>≈ 23.6 mAh/天</strong></td></tr></tbody></table></div>
 <ol>
-<li><strong>结论与余量</strong>：250 mAh ÷ 22.7 mAh/天 ≈ <strong>11.0 天理论值</strong>；实测约 <strong>9 天</strong>（亮度习惯与电池老化打折约 20%）。<strong>对外标称仍然只写 7 天</strong>——这不是保守，是让标称值在任何使用强度下都兑现得了。</li>
+<li><strong>结论与余量</strong>：250 mAh ÷ 23.6 mAh/天 ≈ <strong>10.6 天理论值</strong>；实测约 <strong>8.5 天</strong>（亮度习惯、振动频次与电池老化打折约 20%）。<strong>对外标称只写 7 天</strong>——这不是保守，是让标称值在任何使用强度下都兑现得了。</li>
 <li><strong>这套预算怎么落地（关键动作，按贡献排序）</strong>：</li>
 <ul>
-<li><strong>亮屏时长是唯一的大杠杆</strong>：预算里亮屏合计 1.1 h 就占了 15.6 mAh（交互 9.6 + 运动 6.0），是待机（2.7 mAh）的近 6 倍。<strong>如果亮屏翻倍到 2.2 h，日均涨到 32.3 mAh，理论只剩 7.7 天、实测跌破 7 天</strong>——所以交互超时节流（5 s）和运动模式降亮度不是锦上添花，是硬约束；</li>
-<li><strong>背光档位直接线性影响功耗</strong>：背光从 50% 降到 25%，亮屏那一项就从 9.6 降到 4.8 mAh，日省 4.8 mAh，理论续航多约 2.4 天；</li>
+<li><strong>亮屏时长是唯一的大杠杆</strong>：预算里亮屏合计 1.1 h 就占了 15.6 mAh（交互 9.6 + 运动 6.0），是待机（3.3 mAh）的近 5 倍。<strong>如果亮屏翻倍到 2.2 h，日均涨到 33.2 mAh，理论只剩 7.5 天、实测跌破 7 天</strong>——所以交互超时节流（5 s）和运动模式降亮度不是锦上添花，是硬约束；</li>
+<li><strong>背光档位直接线性影响功耗</strong>：背光从 50% 降到 25%，亮屏那一项就从 9.6 降到 4.8 mAh，日省 4.8 mAh，理论续航多约 2 天；</li>
+<li><strong>触摸的分状态功耗不能省</strong>：如果触摸一直全速扫描，待机会从 0.15 mA 涨到 0.5 mA 以上，待机那一项翻三倍；</li>
 <li><strong>点测替代连续测</strong>：心率连续测会让日均多耗 10 mAh 以上，直接吃掉近一半余量。</li>
 </ul>
-<li><strong>反推验证（这是面试的关键回答）</strong>：同样这套 22.7 mAh/天 的预算——</li>
+<li><strong>反推验证（这是面试的关键回答）</strong>：同样这套 23.6 mAh/天 的预算——</li>
 <ul>
-<li><strong>电池 150 mAh</strong> → 理论 6.6 天，实测约 5.3 天，<strong>7 天直接不成立</strong>；</li>
-<li><strong>电池 200 mAh</strong> → 理论 8.8 天，实测约 7 天，<strong>刚好卡在边界、一点余量都没有</strong>，用户稍微多看几眼表盘就守不住；</li>
-<li><strong>电池 250 mAh</strong> → 理论 11.0 天，实测约 9 天，<strong>才让&quot;标称 7 天&quot;成为可承诺的指标</strong>。</li>
+<li><strong>电池 150 mAh</strong> → 理论 6.4 天，实测约 5.1 天，<strong>7 天直接不成立</strong>；</li>
+<li><strong>电池 200 mAh</strong> → 理论 8.5 天，实测约 6.8 天，<strong>守不住 7 天</strong>；</li>
+<li><strong>电池 250 mAh</strong> → 理论 10.6 天，实测约 8.5 天，<strong>才让&quot;标称 7 天&quot;成为可承诺的指标</strong>。</li>
 </ul>
 </ol>
-<p>所以<strong>从 200 加到 250 mAh 的意义不在于&quot;数字变大&quot;，而在于把 7 天从&quot;刚好够&quot;变成&quot;有余量可用&quot;</strong>——这是被算出来的，不是拍脑袋加的。<strong>能主动讲出这层联动，比背参数更能证明你懂取舍。</strong></p>
+<p>所以 <strong>250 mAh 不是随便选的容量，是算出来能兑现 7 天的下限再加余量</strong>。<strong>能主动讲出这层联动，比背参数更能证明你懂取舍。</strong></p>
 <ol>
-<li><strong>异常</strong>：进入 Sleep 前若发现某外设电流异常（如背光未彻底关断、传感器未进 suspend），记录日志并在下次休眠时强制断电重初始化。</li>
+<li><strong>异常</strong>：进入 Sleep 前若发现某外设电流异常（如背光未彻底关断、传感器未进 suspend、触摸未进低功耗），记录日志并在下次休眠时强制断电重初始化。</li>
 </ol>
-<h3 id="4-17-看门狗与异常恢复">4.17 看门狗与异常恢复</h3>
+<h3 id="4-19-看门狗与异常恢复">4.19 看门狗与异常恢复</h3>
 <ol>
-<li><strong>喂狗策略</strong>：主循环每轮喂一次，但<strong>喂狗前必须检查关键任务心跳</strong>（传感器任务、显示任务、蓝牙任务各自的计数器是否在推进），任一停滞就不喂 → 让看门狗复位，避免&quot;假活&quot;。</li>
+<li><strong>喂狗策略</strong>：主循环每轮喂一次，但<strong>喂狗前必须检查关键任务心跳</strong>（传感器任务、显示任务、触摸任务、蓝牙任务各自的计数器是否在推进），任一停滞就不喂 → 让看门狗复位，避免&quot;假活&quot;。</li>
 <li><strong>复位原因识别</strong>：启动时读复位标志寄存器，区分上电复位 / 看门狗复位 / 软件复位 / 低电复位。</li>
 <li><strong>故障现场保留</strong>：看门狗复位后，把复位原因 + 当前状态 + 最后一条日志写入 Flash 的<strong>异常日志区</strong>（掉电不丢），供产测和售后分析。</li>
-<li><strong>连续复位保护</strong>：若 1 min 内连续 3 次看门狗复位 → 判定为&quot;启动即崩&quot;，进<strong>安全模式</strong>：只开屏幕显示故障码、关闭蓝牙与传感器，等待升级或返修。</li>
-<li><strong>总线与外设恢复</strong>：IIC 从设备拉死 → 9 个 SCL 脉冲 + STOP，重新初始化；SPI Flash 忙等超时 → 复位 Flash 片选；<strong>TFT 无响应或传输卡死 → 拉 RST 硬复位面板并重刷当前页</strong>（屏幕是最容易&quot;看起来卡住&quot;的部件，必须能单独复位而不拖垮整机）。</li>
+<li><strong>连续复位保护</strong>：若 1 min 内连续 3 次看门狗复位 → 判定为&quot;启动即崩&quot;，进<strong>安全模式</strong>：只开屏幕显示故障码、关闭蓝牙、传感器与振动，等待升级或返修。</li>
+<li><strong>总线与外设恢复</strong>：IIC 从设备拉死（三个器件都可能）→ 9 个 SCL 脉冲 + STOP，重新初始化；SPI Flash 忙等超时 → 复位 Flash 片选；<strong>TFT 无响应或传输卡死 → 拉 RST 硬复位面板并重刷当前页</strong>；<strong>触摸 IC 挂死 → 断电重启触摸并重读校准值</strong>。</li>
+<li><strong>振动失控保护</strong>：振动序列若因软件卡死未按期关断 → 看门狗复位会强制拉低 GPIO（MOS 关断），马达停止。这是&quot;硬件兜底软件&quot;的典型设计。</li>
 </ol>
-<h3 id="4-18-产测-屏幕-蓝牙-充电-ota">4.18 产测（屏幕 / 蓝牙 / 充电 / OTA）</h3>
+<h3 id="4-20-产测-屏幕-触摸-振动-蓝牙-充电-ota">4.20 产测（屏幕 / 触摸 / 振动 / 蓝牙 / 充电 / OTA）</h3>
 <ol>
 <li><strong>进入方式</strong>：特定按键组合（如双键长按 3 s）或产测工装通过串口/BLE 下发进入命令，进入后置&quot;产测模式&quot;标志，<strong>不跑业务状态机</strong>。</li>
-<li><strong>屏幕项</strong>：依次刷纯红/纯绿/纯蓝/纯白/纯黑、灰阶渐变、棋盘格、逐行扫描和坏点检测图，产线人员目检（或用摄像头工装自动判）；同时确认 SPI 通信正常。<strong>彩屏比单色屏多了三件事要测：三原色是否偏色、灰阶有无断层、单色坏点（亮点/暗点）</strong>。</li>
-<li><strong>背光项</strong>：PWM 从最低档扫到最高档，目检无闪烁、无亮度跳变；同时测背光电流是否在窗口内（判断 LED 焊接与限流是否正常）。</li>
+<li><strong>屏幕项</strong>：依次刷纯红/纯绿/纯蓝/纯白/纯黑、灰阶渐变、棋盘格、逐行扫描和坏点检测图，产线人员目检（或用摄像头工装自动判）；同时确认 SPI 通信正常。<strong>彩屏要测三件事：三原色是否偏色、灰阶有无断层、单色坏点（亮点/暗点）</strong>。</li>
+<li><strong>触摸项（这版新增，必须做）</strong>：</li>
+<ul>
+<li><strong>划线测试</strong>：沿屏幕边框画一圈，看轨迹是否连续、有无断线或跳点；</li>
+<li><strong>四点校准</strong>：点四个角的基准点，算偏移与缩放写入参数区；</li>
+<li><strong>多点/水膜误触</strong>：手掌按压、湿布擦拭，确认不会乱跳；</li>
+<li><strong>边角覆盖</strong>：点屏幕四角与边缘，确认边缘有效区没有缩水。</li>
+</ul>
+<li><strong>背光项</strong>：PWM 从最低档扫到最高档，目检无闪烁、无亮度跳变；同时测背光电流是否在窗口内。</li>
+<li><strong>振动项（这版新增）</strong>：以三档占空比各点动 300 ms，确认<strong>低档能起振</strong>（验证启动阈值是否标定正确）、声音/手感正常、电流在窗口内；同时确认 MOS 未击穿（关断后无漏电流）。</li>
 <li><strong>按键项</strong>：两个侧按开关逐个测短按/长按/双击，并做<strong>卡键与连击测试</strong>——侧按贴片开关要重点验证&quot;轻按不导通&quot;和&quot;临界点连击&quot;两个问题。</li>
 <li><strong>蓝牙项</strong>：以固定功率发射，工装侧测 RSSI 是否在窗口内（判断天线焊接/匹配是否正常）；再做一次连接+读写验证。</li>
 <li><strong>充电项</strong>：工装给 VBUS，检查 CHRG 状态脚是否翻转、充电电流是否在范围内、ADC 采到的 VBUS 电压是否正确。</li>
 <li><strong>OTA 项</strong>：下发一段测试固件到备份区 → 校验 → 不真正切换，只验证&quot;写入 + 校验&quot;通路（避免产线误升级）。</li>
-<li><strong>传感器项</strong>：读两个器件的 ID 寄存器 + 各采一组数据判断是否在合理范围。</li>
-<li><strong>参数写入与锁定</strong>：写入校准值（电量曲线、NTC 系数、<strong>背光 5 档亮度实测值</strong>、蓝牙地址）→ 计算校验和 → 置&quot;已校准&quot;标志。<strong>未校准的机器开机提示&quot;未产测&quot;</strong>。背光档位必须逐台标定，否则同批机器亮度不一致。</li>
-<li><strong>结果输出</strong>：全部通过 → 显示 PASS 并（可选）声光提示；失败 → 显示具体失败项编号，便于产线定位工位。</li>
+<li><strong>传感器项</strong>：读 MAX30102 与 QMI8658A 的 ID 寄存器 + 各采一组数据判断是否在合理范围。</li>
+<li><strong>参数写入与锁定</strong>：写入校准值（电量曲线、NTC 系数、<strong>背光 5 档亮度实测值</strong>、<strong>触摸四点校准值</strong>、<strong>振动三档占空比</strong>、蓝牙地址）→ 计算校验和 → 置&quot;已校准&quot;标志。<strong>未校准的机器开机提示&quot;未产测&quot;</strong>。背光档位与振动档位必须逐台标定，否则同批机器亮度与振感不一致。</li>
+<li><strong>结果输出</strong>：全部通过 → 显示 PASS 并（可选）振动提示；失败 → 显示具体失败项编号，便于产线定位工位。</li>
 </ol>
 <hr>
 <h2 id="五-我负责的工作-详细">五、我负责的工作（详细）</h2>
@@ -533,8 +626,8 @@
 <p>先把分档口径定清楚，避免面试时被追问&quot;这个到底是不是你做的&quot;：</p>
 <div class="table-wrap"><table><thead><tr><th>难度档</th><th>定义</th><th>我的态度</th></tr></thead><tbody><tr><td data-label="难度档"><strong>高</strong></td><td data-label="定义">涉及安全裁决、强电/功率闭环、射频底层、跨专业标定</td><td data-label="我的态度"><strong>不接</strong>，不硬揽</td></tr><tr><td data-label="难度档"><strong>中高</strong></td><td data-label="定义">一条完整链路：驱动 + 状态 + 异常 + 验证，能独立闭环</td><td data-label="我的态度"><strong>主接</strong>，这是我主力区间</td></tr><tr><td data-label="难度档"><strong>中</strong></td><td data-label="定义">单点驱动或页面逻辑，边界清晰、依赖少</td><td data-label="我的态度"><strong>接</strong>，用来补齐与提速</td></tr></tbody></table></div>
 <p>按这个口径，W1 里各模块的归属如下：</p>
-<div class="table-wrap"><table><thead><tr><th>模块</th><th>难度</th><th>归属</th><th>说明</th></tr></thead><tbody><tr><td data-label="模块">健康传感链路（MAX30102 心率/血氧 + NTC 温度）</td><td data-label="难度">中高</td><td data-label="归属"><strong>我负责</strong></td><td data-label="说明">驱动→采集→算法→落盘→显示，一条链路端到端</td></tr><tr><td data-label="模块">BLE 连接、Notify、历史同步、断线重连</td><td data-label="难度">中高</td><td data-label="归属"><strong>我负责</strong></td><td data-label="说明">协议栈之上的应用层，不含射频底层</td></tr><tr><td data-label="模块">OTA 升级与回退</td><td data-label="难度">中高</td><td data-label="归属"><strong>我负责</strong></td><td data-label="说明">双区 + 分包校验 + 回滚判定</td></tr><tr><td data-label="模块">状态切换与低功耗策略</td><td data-label="难度">中高</td><td data-label="归属"><strong>我负责落地</strong></td><td data-label="说明">状态机实现与功耗策略由我做，安全相关规则与系统/硬件共同评审</td></tr><tr><td data-label="模块">按键与 <strong>LVGL 界面链路</strong>（显示驱动 + 移植 + 页面）</td><td data-label="难度">中高</td><td data-label="归属"><strong>我负责</strong></td><td data-label="说明">SPI 显示端口、LVGL 移植、分块刷屏、页面与按键输入</td></tr><tr><td data-label="模块">产测项（屏 / 蓝牙 / 充电 / OTA）</td><td data-label="难度">中</td><td data-label="归属"><strong>我负责</strong></td><td data-label="说明">产测软件 + 工装联调</td></tr><tr><td data-label="模块">主控最小系统、上电时序</td><td data-label="难度">中</td><td data-label="归属">参与</td><td data-label="说明">按参考设计验证，未主导原理图</td></tr><tr><td data-label="模块">射频天线匹配、频偏校准</td><td data-label="难度">高</td><td data-label="归属"><strong>不接</strong></td><td data-label="说明">射频/硬件负责，我只做产测侧的 RSSI 判定</td></tr><tr><td data-label="模块">医学级心率算法标定</td><td data-label="难度">高</td><td data-label="归属"><strong>不接</strong></td><td data-label="说明">用的是通用算法链路 + 置信度兜底，不宣称医疗精度</td></tr><tr><td data-label="模块">结构、外观、App 端</td><td data-label="难度">—</td><td data-label="归属"><strong>不接</strong></td><td data-label="说明">非嵌入式范围</td></tr><tr><td data-label="模块">强电功率闭环、FOC、安全裁决</td><td data-label="难度">高</td><td data-label="归属"><strong>不接</strong></td><td data-label="说明">W1 无此模块；其他项目同样不接</td></tr></tbody></table></div>
-<p><strong>一句话总结</strong>：我做的是<strong>一条条能独立闭环的链路</strong>——传感链路、交互链路、连接链路、升级链路、产测链路；不做需要跨专业背书的底层与安全核心。</p>
+<div class="table-wrap"><table><thead><tr><th>模块</th><th>难度</th><th>归属</th><th>说明</th></tr></thead><tbody><tr><td data-label="模块">健康传感链路（MAX30102 心率/血氧 + NTC 温度）</td><td data-label="难度">中高</td><td data-label="归属"><strong>我负责</strong></td><td data-label="说明">驱动→采集→算法→落盘→显示，一条链路端到端</td></tr><tr><td data-label="模块">BLE 连接、Notify、历史同步、断线重连</td><td data-label="难度">中高</td><td data-label="归属"><strong>我负责</strong></td><td data-label="说明">协议栈之上的应用层，不含射频底层</td></tr><tr><td data-label="模块">OTA 升级与回退</td><td data-label="难度">中高</td><td data-label="归属"><strong>我负责</strong></td><td data-label="说明">双区 + 分包校验 + 回滚判定</td></tr><tr><td data-label="模块">状态切换与低功耗策略</td><td data-label="难度">中高</td><td data-label="归属"><strong>我负责落地</strong></td><td data-label="说明">状态机实现与功耗策略由我做，安全相关规则与系统/硬件共同评审</td></tr><tr><td data-label="模块"><strong>触摸 + 按键 + LVGL 界面链路</strong></td><td data-label="难度">中高</td><td data-label="归属"><strong>我负责</strong></td><td data-label="说明">触摸驱动与校准、手势识别、LVGL 双输入设备、分块刷屏、页面</td></tr><tr><td data-label="模块">振动提醒链路</td><td data-label="难度">中</td><td data-label="归属"><strong>我负责</strong></td><td data-label="说明">马达驱动、振动模式表、峰值电流联动</td></tr><tr><td data-label="模块">产测项（屏 / 触摸 / 振动 / 蓝牙 / 充电 / OTA）</td><td data-label="难度">中</td><td data-label="归属"><strong>我负责</strong></td><td data-label="说明">产测软件 + 工装联调</td></tr><tr><td data-label="模块">主控最小系统、上电时序</td><td data-label="难度">中</td><td data-label="归属">参与</td><td data-label="说明">按参考设计验证，未主导原理图</td></tr><tr><td data-label="模块">射频天线匹配、频偏校准</td><td data-label="难度">高</td><td data-label="归属"><strong>不接</strong></td><td data-label="说明">射频/硬件负责，我只做产测侧的 RSSI 判定</td></tr><tr><td data-label="模块">医学级心率算法标定</td><td data-label="难度">高</td><td data-label="归属"><strong>不接</strong></td><td data-label="说明">用的是通用算法链路 + 置信度兜底，不宣称医疗精度</td></tr><tr><td data-label="模块">触摸镜片贴合、结构、外观、App 端</td><td data-label="难度">—</td><td data-label="归属"><strong>不接</strong></td><td data-label="说明">非嵌入式范围</td></tr><tr><td data-label="模块">强电功率闭环、FOC、安全裁决</td><td data-label="难度">高</td><td data-label="归属"><strong>不接</strong></td><td data-label="说明">W1 无此模块；其他项目同样不接</td></tr></tbody></table></div>
+<p><strong>一句话总结</strong>：我做的是<strong>一条条能独立闭环的链路</strong>——传感链路、触摸交互链路、连接链路、升级链路、产测链路；不做需要跨专业背书的底层与安全核心。</p>
 <hr>
 <h3 id="5-2-模块一-健康传感链路-难度-中高">5.2 模块一：健康传感链路（难度：中高）</h3>
 <p>这是我投入最多的模块，也是最能讲细节的。链路是：<strong>MAX30102 / NTC → IIC/ADC → 驱动层 → 采集调度 → 算法 → 缓存与落盘 → 界面与同步</strong>。</p>
@@ -556,54 +649,65 @@
 <ul>
 <li><strong>去直流</strong>：用滑动均值估计 DC 分量并减掉，只保留脉动分量。滑动窗长取 1 s（100 点），既能跟上基线漂移，又不会把脉动本身减掉。</li>
 <li><strong>带通滤波</strong>：0.5–5 Hz，对应 30–300 bpm。上限 5 Hz 是为了压掉运动伪影的高频成分，下限 0.5 Hz 是为了去掉呼吸引起的基线漂移。</li>
-<li><strong>峰值检测</strong>：找波峰时同时用&quot;幅度阈值 + 最小间隔&quot;两个约束——幅度阈值按当前信号动态调整（取最近若干峰的均值打折），最小间隔 333 ms（对应上限 180 bpm），防止一个脉搏被数成两个。</li>
+<li><strong>峰值检测</strong>：找波峰时同时用&quot;幅度阈值 + 最小间隔&quot;两个约束——幅度阈值按当前信号动态调整，最小间隔 333 ms（对应上限 180 bpm），防止一个脉搏被数成两个。</li>
 <li><strong>中值滤波</strong>：对连续 8 个峰间隔取中值，剔除与中值偏差超过 20% 的野点。选<strong>中值</strong>而不是均值，是因为野点是&quot;少数极大/极小值&quot;，中值对它天然不敏感。</li>
 <li><strong>置信度评分</strong>：综合三个指标——有效峰数量、峰间隔的变异系数、同期加速度方差。三项里任一项不达标就降置信度，<strong>置信度不足时界面显示&quot;--&quot;而不是硬给一个数</strong>。这是消费级手环的底线：宁可说不出，不可说错。</li>
 </ul>
 <h4 id="5-2-4-关键决策与理由">5.2.4 关键决策与理由</h4>
-<div class="table-wrap"><table><thead><tr><th>决策点</th><th>我的选择</th><th>理由</th></tr></thead><tbody><tr><td data-label="决策点">心率连续测还是点测</td><td data-label="我的选择">默认点测（10 min），页面内与运动时连续</td><td data-label="理由">连续测量是续航第一杀手；点测把日均功耗从约 30 mAh 降到约 4 mAh</td></tr><tr><td data-label="决策点">算法放 MCU 还是用传感器内置</td><td data-label="我的选择">放 MCU 侧</td><td data-label="理由">参数可调、过程可见、便于加置信度；内置方案是黑盒，出问题没法定位</td></tr><tr><td data-label="决策点">心率结果给不给&quot;低置信度数值&quot;</td><td data-label="我的选择">不给，显示&quot;--&quot;</td><td data-label="理由">消费级产品给错数比不给数更伤口碑</td></tr><tr><td data-label="决策点">血氧要不要做运动补偿</td><td data-label="我的选择">不做，改为强制静止判定</td><td data-label="理由">运动下 R 值完全失真，与其算一个错数，不如要求静止后重测</td></tr><tr><td data-label="决策点">温度显示绝对值还是趋势</td><td data-label="我的选择">只显示趋势</td><td data-label="理由">贴腕测的是皮温，与核心体温差 1–2 ℃，标绝对值属于误导</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>决策点</th><th>我的选择</th><th>理由</th></tr></thead><tbody><tr><td data-label="决策点">心率连续测还是点测</td><td data-label="我的选择">默认点测（10 min），页面内与运动时连续</td><td data-label="理由">连续测量是续航第一杀手；点测把日均功耗压到约 4 mAh</td></tr><tr><td data-label="决策点">算法放 MCU 还是用传感器内置</td><td data-label="我的选择">放 MCU 侧</td><td data-label="理由">参数可调、过程可见、便于加置信度；内置方案是黑盒，出问题没法定位</td></tr><tr><td data-label="决策点">心率结果给不给&quot;低置信度数值&quot;</td><td data-label="我的选择">不给，显示&quot;--&quot;</td><td data-label="理由">消费级产品给错数比不给数更伤口碑</td></tr><tr><td data-label="决策点">血氧要不要做运动补偿</td><td data-label="我的选择">不做，改为强制静止判定</td><td data-label="理由">运动下 R 值完全失真，与其算一个错数，不如要求静止后重测</td></tr><tr><td data-label="决策点">温度显示绝对值还是趋势</td><td data-label="我的选择">只显示趋势</td><td data-label="理由">贴腕测的是皮温，与核心体温差 1–2 ℃，标绝对值属于误导</td></tr></tbody></table></div>
 <h4 id="5-2-5-踩过的坑与解决">5.2.5 踩过的坑与解决</h4>
 <ol>
-<li><strong>FIFO 读出来全是 0</strong>：一开始按&quot;每次读 6 字节&quot;的固定长度读，实际 FIFO 里样本数不足时读到空数据。改成<strong>先读写指针与读指针算有效样本数，再按实际数量读</strong>。</li>
+<li><strong>FIFO 读出来全是 0</strong>：一开始按固定长度读，实际 FIFO 里样本数不足时读到空数据。改成<strong>先读写指针算有效样本数，再按实际数量读</strong>。</li>
 <li><strong>心率在走路时乱跳</strong>：纯峰值检测对运动伪影没抵抗力。加了<strong>加速度方差联动</strong>——方差超阈值就把本次结果标为低置信度，界面不刷新数值。</li>
 <li><strong>NTC 读数偏高 1–2 ℃</strong>：ADC 采样时打开偏置后立刻读，采样电容还没稳定。改成<strong>打开偏置后延时一小段再采样</strong>，并做 8 次去极值平均，偏差回到 0.3 ℃ 内。</li>
-<li><strong>息屏后心率还在跑</strong>：页面退出时只关了界面刷新，没关传感器。补了<strong>统一的&quot;测量会话&quot;管理</strong>——进入申请、退出释放，谁申请谁释放，避免漏关。</li>
-<li><strong>IIC 偶发死锁导致整机卡住</strong>：传感器共用总线，某个器件异常拉低 SDA。加了<strong>访问超时 + 9 个 SCL 脉冲解锁 + 重新初始化</strong>，卡死问题消失。</li>
+<li><strong>息屏后心率还在跑</strong>：页面退出时只关了界面刷新，没关传感器。补了<strong>统一的&quot;测量会话&quot;管理</strong>——进入申请、退出释放，谁申请谁释放。</li>
+<li><strong>IIC 偶发死锁导致整机卡住</strong>：三个器件共用总线，某个器件异常拉低 SDA。加了<strong>访问超时 + 9 个 SCL 脉冲解锁 + 重新初始化</strong>，卡死问题消失。</li>
 </ol>
 <h4 id="5-2-6-验证方法与结果">5.2.6 验证方法与结果</h4>
 <ul>
 <li><strong>对比验证</strong>：与商用血氧仪/心率带同场景对比，静息状态心率偏差在 ±3 bpm 内，血氧偏差 ±2% 内（仅作趋势参考，不宣称医疗精度）。</li>
 <li><strong>场景覆盖</strong>：静息、走路、跑步、低温、佩戴过松、未佩戴，各测一轮，确认降级表现符合预期。</li>
-<li><strong>功耗验证</strong>：点测模式下测得的平均电流与预算表吻合（约 8 mA 测量时、0.12 mA 待机）。</li>
+<li><strong>功耗验证</strong>：点测模式下测得的平均电流与预算表吻合（约 8 mA 测量时、0.15 mA 待机）。</li>
 <li><strong>异常注入</strong>：拔掉传感器、短接 NTC、人为制造 IIC 死锁，确认故障码正确、其余功能不受影响。</li>
 </ul>
 <hr>
-<h3 id="5-3-模块二-按键与-lvgl-界面链路-难度-中高">5.3 模块二：按键与 LVGL 界面链路（难度：中高）</h3>
-<p>这块的工作量比单色屏时代大了一倍：从&quot;改改页地址&quot;变成&quot;<strong>移植一个 GUI 框架并保证它不把主循环堵死</strong>&quot;。</p>
-<p><strong>我做的部分</strong>：按键驱动与消抖、ST7735S 显示驱动、<strong>LVGL 移植（显示端口 / 心跳 / 输入设备）</strong>、分块刷屏调度、页面框架。</p>
+<h3 id="5-3-模块二-触摸-按键-lvgl-界面链路-难度-中高">5.3 模块二：触摸 + 按键 + LVGL 界面链路（难度：中高）</h3>
+<p>这块是交互的核心。四件事必须都成立：<strong>触摸能准、按键能兜底、界面能流畅、主循环不被堵死</strong>。</p>
+<p><strong>我做的部分</strong>：CST816D 触摸驱动与校准、手势识别、按键驱动与消抖、显示驱动、<strong>LVGL 移植（显示端口 + 触摸 + 按键双输入）</strong>、分块刷屏调度、页面框架。</p>
 <ul>
-<li><strong>按键</strong>：GPIO 下降沿中断 + 低电平唤醒；中断只记时间戳，20 ms 后复检电平确认；短按/长按/双击三种事件的判定阈值（50 ms / 1.5 s / 300 ms 间隔）；<strong>抬起沿也要 20 ms 稳定才确认</strong>，防止侧按开关在临界点反复通断被识别成双击；卡键超过 10 s 忽略到抬起；100 ms 内的重复沿判为机械抖动丢弃。</li>
-<li><strong>显示驱动</strong>：SPI 初始化（Mode 0）、ST7735S 上电时序（RST 复位 → sleep out → 像素格式 → 显示方向 → 开显示）、窗口命令封装、亮度 PWM。</li>
+<li><strong>触摸驱动</strong>：</li>
+<ul>
+<li>IIC 读坐标与手势寄存器，一次读多字节；</li>
+<li><strong>方向映射</strong>：原始坐标与屏幕坐标对不上，初始化时按模组方向做交换/取反；</li>
+<li><strong>四点校准</strong>：产测采四角基准点算偏移与缩放，写参数区，开机加载；</li>
+<li><strong>INT 中断唤醒</strong>：息屏时触摸 IC 低功耗监测，按下即唤醒 MCU 并先亮屏；</li>
+<li><strong>防抖与防误触</strong>：连续 2 帧坐标稳定才认可；检测到大面积突变（水膜/多指）直接丢弃；滑动一旦超阈值就锁定，不再判点击。</li>
+</ul>
+<li><strong>手势识别</strong>：单击（&lt;400 ms 且位移小）、长按（&gt;800 ms）、四方向滑动（位移 &gt; 30 px 且主轴明确）。<strong>在驱动内完成初判，只向上抛已识别手势</strong>，不让业务层重复算。</li>
+<li><strong>按键</strong>：GPIO 下降沿中断 + 低电平唤醒；中断只记时间戳，20 ms 后复检电平确认；短按/长按/双击三种事件的判定阈值（50 ms / 1.5 s / 300 ms 间隔）；<strong>抬起沿也要 20 ms 稳定才确认</strong>，防止侧按开关在临界点反复通断被识别成双击；卡键超过 10 s 忽略到抬起。</li>
+<li><strong>显示驱动</strong>：SPI 初始化（Mode 0）、屏上电时序（RST 复位 → sleep out → 像素格式 → 显示方向 → 开显示）、窗口命令封装、亮度 PWM。</li>
 <li><strong>LVGL 移植（核心）</strong>：</li>
 <ul>
-<li><code>flush_cb</code>：把 LVGL 的区域坐标转成 ST7735S 的 <code>CASET/RASET</code> 窗口，启动 SPI 发送，<strong>发送完成回调里才调 <code>lv_disp_flush_ready</code></strong> —— 这一点是撕裂与花屏的分水岭；</li>
+<li><code>flush_cb</code>：把 LVGL 的区域坐标转成屏的 <code>CASET/RASET</code> 窗口，启动 SPI 发送，<strong>发送完成回调里才调 <code>lv_disp_flush_ready</code></strong> —— 这一点是撕裂与花屏的分水岭；</li>
+<li><strong>触摸 indev</strong>：注册 pointer 类型输入设备，<code>read_cb</code> 返回坐标与按下状态；</li>
+<li><strong>按键 indev</strong>：注册 keypad 类型输入设备 + <code>lv_group</code> 焦点管理；</li>
 <li>心跳：1 ms 定时器 <code>lv_tick_inc</code>，主循环 <code>lv_timer_handler</code>；</li>
-<li>输入：按键包装成 keypad 输入设备 + <code>lv_group</code> 焦点管理，实现下翻/确认/返回；</li>
-<li>内存：<code>LV_MEM_SIZE</code> 用静态池，页面切换复用对象，避免碎片。</li>
+<li>内存：<code>LV_MEM_SIZE</code> 用静态池（16 KB），页面切换复用对象，避免碎片。</li>
 </ul>
-<li><strong>分块缓冲</strong>：128×40×2 ≈ <strong>10 KB</strong>（原 5 KB 翻倍，flush 次数减半）。<strong>64 KB 虽能塞下 40 KB 全帧，但会把协议栈挤死，所以仍走分块</strong>；块高取 40 行是&quot;刷新够快&quot;与&quot;RAM 留余量&quot;的折中。</li>
+<li><strong>分块缓冲</strong>：128×40×2 ≈ <strong>10 KB</strong>。<strong>64 KB 虽能塞下 40 KB 全帧，但会把协议栈挤死，所以走分块</strong>；块高取 40 行是&quot;刷新够快&quot;与&quot;RAM 留余量&quot;的折中。</li>
 <li><strong>字体瘦身</strong>：中文点阵不放固件，走外部 Flash 的自定义字体驱动 + 行缓存，固件体积和 RAM 同时省下来。</li>
 </ul>
-<p><strong>踩过的坑（换彩屏后）</strong>：</p>
+<p><strong>踩过的坑</strong>：</p>
 <ol>
 <li><strong>画面撕裂</strong>：一开始在 <code>flush_cb</code> 里发完就立刻 <code>lv_disp_flush_ready</code>，LVGL 马上复用缓冲，SPI 还在发旧数据 → 屏幕上下两半内容对不上。改成在发送完成回调里 ready 才解决。</li>
-<li><strong>主循环被刷屏堵死</strong>：最早用阻塞式 SPI 发送，一帧 16 ms 内按键完全无响应。改成中断/回调式发送后 CPU 占用大幅下降。</li>
-<li><strong>RAM 不够</strong>：先按 LVGL 默认示例申请了全屏缓冲，编译能过但运行就异常。改成 1/8 屏 + 静态内存池后稳定。</li>
+<li><strong>主循环被刷屏堵死</strong>：最早用阻塞式 SPI 发送，一帧 16 ms 内触摸完全无响应。改成中断/回调式发送后 CPU 占用大幅下降。</li>
+<li><strong>触摸坐标偏了半屏</strong>：模组是竖装但代码按横屏映射，XY 没交换。加了方向映射表后正常。</li>
 <li><strong>中文显示乱码</strong>：字库按 GB2312 编码索引，但 LVGL 传进来的是 UTF-8，索引错位。加了一层 UTF-8 → GB2312 码表转换。</li>
 <li><strong>亮度跳变刺眼</strong>：直接改 PWM 占空比，从息屏到亮屏是&quot;啪&quot;一下。改成 20 ms 内分 8 步缓升。</li>
-<li><strong>侧按开关的&quot;假双击&quot;</strong>：换成 PTS847MM160SMTR2 后发现轻按时更容易连击。查下来是抬起沿抖动被当成第二次按下。补了&quot;抬起沿也要稳定 20 ms&quot;的判定才根治。</li>
+<li><strong>侧按开关的&quot;假双击&quot;</strong>：轻按时更容易连击。查下来是抬起沿抖动被当成第二次按下。补了&quot;抬起沿也要稳定 20 ms&quot;的判定才根治。</li>
+<li><strong>湿手误触乱跳</strong>：出汗后触摸坐标乱飞。加了&quot;连续 2 帧稳定才认可 + 大面积突变丢弃&quot;两道过滤。</li>
 </ol>
-<p><strong>边界</strong>：UI 视觉设计不是我做的，我给的是显示能力、框架移植与刷新策略；界面布局按设计稿用 LVGL 实现。</p>
+<p><strong>边界</strong>：UI 视觉设计与触摸镜片贴合不是我做的，我给的是触摸/显示能力、框架移植与刷新策略；界面布局按设计稿用 LVGL 实现。</p>
 <hr>
 <h3 id="5-4-模块三-ble-连接与历史同步-难度-中高">5.4 模块三：BLE 连接与历史同步（难度：中高）</h3>
 <p><strong>我做的部分</strong>：协议栈之上的应用层——广播策略、绑定信息管理、连接参数协商、GATT 服务实现、Notify 上报、历史数据分包同步、断线重连与断点续传。</p>
@@ -613,6 +717,7 @@
 <li><strong>连接参数</strong>：默认用较慢间隔 + slave latency 省电；<strong>同步时临时切快</strong>，同步完切回。这个切换是我做的，效果是同步速度与待机功耗兼得。</li>
 <li><strong>同步协议</strong>：手机下发起始时间戳 → 手环定位扇区 → 20 字节/包 + 序号 → 每 N 包一次 ACK → 断点续传带&quot;已收最大序号&quot; → 结束包带总条数与校验值。</li>
 <li><strong>断线重连</strong>：分级退避（20 ms×3 → 1/2/4…30 s，最长 10 min），仍失败回通用广播；重连后<strong>必须重订 Notify</strong>（订阅关系不持久），再按断点续传继续。</li>
+<li><strong>找手环</strong>：App 下发命令 → 触发振动 + 亮屏，是 GATT 控制服务里最实用的一条。</li>
 </ul>
 <p><strong>边界</strong>：射频天线匹配、频偏校准、协议栈底层参数不是我做的；我做的是协议栈之上的连接管理与数据通道。</p>
 <hr>
@@ -622,8 +727,8 @@
 <li><strong>前置三道闸</strong>：电量 ≥30% 且不在充电、无同步任务、固件头合法（型号匹配/版本更高/长度不超备份区）。不满足直接拒绝并给明确提示，不做&quot;勉强升级&quot;。</li>
 <li><strong>传输</strong>：偏移地址 + 数据 + CRC16 分包，<strong>只写备份区</strong>；单包校验失败请求重发，3 次失败整体中止，此时运行区一个字节都没动。</li>
 <li><strong>校验与切换</strong>：整包 CRC32 比对通过才置升级标志并复位。</li>
-<li><strong>回滚判定</strong>：Bootloader 看标志——有效且校验通过才搬运；<strong>新固件连续 3 次启动未置&quot;启动成功&quot;标志就自动回滚</strong>。这条是我加的最关键一条，防的是&quot;固件能刷进去但跑飞&quot;这种最难查的情况。</li>
-<li><strong>兜底</strong>：升级中掉电 → 标志未置位，下次仍跑旧固件；升级中按键无响应是设计如此，避免误触中断。</li>
+<li><strong>回滚判定</strong>：Bootloader 看标志——有效且校验通过才搬运；<strong>新固件连续 3 次启动未置&quot;启动成功&quot;标志就自动回滚</strong>。这条防的是&quot;固件能刷进去但跑飞&quot;这种最难查的情况。</li>
+<li><strong>兜底</strong>：升级中掉电 → 标志未置位，下次仍跑旧固件；升级中按键与触摸无响应是设计如此，避免误触中断。</li>
 </ul>
 <p><strong>验证</strong>：人为在传输中途断电、篡改一包数据、下发型号不匹配的固件，三种情况都确认设备仍可正常启动。</p>
 <hr>
@@ -631,9 +736,9 @@
 <p><strong>我做的部分</strong>：状态机实现、事件分发、低功耗策略落地、功耗实测与调优。</p>
 <ul>
 <li><strong>状态机实现</strong>：七个状态、迁移表、优先级（充电 &gt; 低电 &gt; 消息 &gt; 用户操作 &gt; 超时回落）。<strong>只有状态机能改状态</strong>，外设与业务只上报事件，避免多处直接改状态导致错乱。</li>
-<li><strong>低功耗手段</strong>：空闲即进 Sleep（只留 RTC 与三个中断源）；外设按需供电（<strong>背光 PWM 归零 + 面板 sleep</strong>、传感器 suspend、Flash 深睡、SPI 时钟关闭）；未用 GPIO 配模拟输入防漏电；广播与连接间隔自适应；心率改点测。<strong>背光是彩屏方案的耗电第一大户，息屏关背光的优先级高于其他所有优化。</strong></li>
-<li><strong>功耗实测与调优</strong>：分状态测电流（待机/亮屏/心率/运动/连接），与预算表逐项对账，找出偏差项再优化。<strong>待机电流从最初的 0.5 mA 压到 0.12 mA 量级</strong>，主要靠关掉未用外设与 GPIO 漏电；亮屏时长则通过交互超时节流压住。</li>
-<li><strong>预算反推</strong>：彩屏 + 250 mAh 要做 7 天，日均上限是 35.7 mAh，实际排到 22.7 mAh 留出约 36% 余量。<strong>每一项优化都要能对上预算表里的一个数字</strong>，这样才能说清&quot;这个改动省了多少&quot;；反过来，<strong>余量也必须能说清留给谁</strong>——留给用户重度使用和电池低温衰减，不是随便放宽的。</li>
+<li><strong>低功耗手段</strong>：空闲即进 Sleep（只留 RTC 与四个中断源）；外设按需供电（<strong>背光 PWM 归零 + 面板 sleep</strong>、触摸切低功耗监测、传感器 suspend、Flash 深睡、SPI 时钟关闭、陀螺门控）；未用 GPIO 配模拟输入防漏电；广播与连接间隔自适应；心率改点测。<strong>背光是彩屏方案的耗电第一大户，息屏关背光的优先级高于其他所有优化。</strong></li>
+<li><strong>功耗实测与调优</strong>：分状态测电流（待机/亮屏/心率/运动/连接/振动），与预算表逐项对账，找出偏差项再优化。<strong>待机电流压到 0.15 mA 量级</strong>，主要靠关掉未用外设、GPIO 漏电与触摸低功耗模式。</li>
+<li><strong>预算反推</strong>：彩屏 + 250 mAh 要做 7 天，日均上限是 35.7 mAh，实际排到 23.6 mAh 留出约 34% 余量。<strong>每一项优化都要能对上预算表里的一个数字</strong>，这样才能说清&quot;这个改动省了多少&quot;；反过来，<strong>余量也必须能说清留给谁</strong>——留给用户重度使用、振动频次和电池低温衰减。</li>
 </ul>
 <p><strong>边界说明</strong>：状态迁移里涉及<strong>安全相关的裁决规则</strong>（比如低电时到底先关哪个功能、异常态要不要强制关机），由系统负责人与硬件共同评审后定，我负责实现与验证。我不单独拍板安全策略。</p>
 <hr>
@@ -641,62 +746,68 @@
 <p><strong>我做的部分</strong>：产测模式入口、各项测试流程、参数写入与校验、结果输出。</p>
 <ul>
 <li><strong>进入</strong>：双键长按或工装下发命令，进入后置产测标志，<strong>不跑业务状态机</strong>。</li>
-<li><strong>测试项</strong>：屏幕（三原色/灰阶/坏点图 + SPI 通路确认）、背光（PWM 全档扫 + 电流窗口）、<strong>按键（短按/长按/双击 + 卡键与连击验证）</strong>、蓝牙（固定功率发射测 RSSI 窗口 + 连接读写）、充电（状态脚翻转 + 充电电流 + VBUS 采样）、OTA（写备份区并校验，不真正切换）、传感器（读 ID + 采一组数据判合理范围）。</li>
-<li><strong>参数写入</strong>：电量曲线、NTC 系数、亮度、蓝牙地址，算校验和并置&quot;已校准&quot;标志；未校准的机器开机提示。<strong>背光 5 档必须逐台标定</strong>，否则同批机器亮度不一致。</li>
-<li><strong>结果</strong>：全通过显示 PASS，失败显示失败项编号，便于产线定位工位。</li>
+<li><strong>测试项</strong>：屏幕（三原色/灰阶/坏点图 + SPI 通路）、<strong>触摸（划线 + 四点校准 + 水膜误触 + 边角覆盖）</strong>、背光（PWM 全档扫 + 电流窗口）、<strong>振动（三档点动 + 起振阈值 + MOS 漏电）</strong>、按键（短按/长按/双击 + 卡键与连击）、蓝牙（固定功率测 RSSI + 连接读写）、充电（状态脚翻转 + 电流 + VBUS 采样）、OTA（写备份区并校验，不真正切换）、传感器（读 ID + 采一组数据判合理范围）。</li>
+<li><strong>参数写入</strong>：电量曲线、NTC 系数、背光 5 档亮度、<strong>触摸四点校准</strong>、<strong>振动三档占空比</strong>、蓝牙地址，算校验和并置&quot;已校准&quot;标志；未校准的机器开机提示。<strong>背光与振动档位必须逐台标定</strong>，否则同批机器亮度与振感不一致。</li>
+<li><strong>结果</strong>：全通过显示 PASS 并振动提示，失败显示失败项编号，便于产线定位工位。</li>
 </ul>
 <p><strong>边界</strong>：产测工装与上位机不是我做的，我做的是手环侧的产测项与协议对接。</p>
 <hr>
 <h3 id="5-8-三个月的时间是怎么排的">5.8 三个月的时间是怎么排的</h3>
-<div class="table-wrap"><table><thead><tr><th>阶段</th><th>时间</th><th>我做的事</th></tr></thead><tbody><tr><td data-label="阶段">方案与验证</td><td data-label="时间">第 1–2 周</td><td data-label="我做的事">最小系统跑通、三个传感器分别点亮、低功耗模式实测、确认选型可行</td></tr><tr><td data-label="阶段">驱动与框架</td><td data-label="时间">第 3–5 周</td><td data-label="我做的事">各外设驱动、按键消抖、<strong>ST7735S 驱动与 LVGL 移植</strong>、状态机骨架、事件总线</td></tr><tr><td data-label="阶段">链路打通</td><td data-label="时间">第 6–8 周</td><td data-label="我做的事">传感链路端到端、交互页面、BLE 连接与 Notify、历史存储</td></tr><tr><td data-label="阶段">同步与升级</td><td data-label="时间">第 9–10 周</td><td data-label="我做的事">历史分包同步与断点续传、OTA 双区与回滚</td></tr><tr><td data-label="阶段">调优与产测</td><td data-label="时间">第 11–12 周</td><td data-label="我做的事">功耗调优（对齐预算表）、异常注入测试、产测项、试产联调</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>阶段</th><th>时间</th><th>我做的事</th></tr></thead><tbody><tr><td data-label="阶段">方案与验证</td><td data-label="时间">第 1–2 周</td><td data-label="我做的事">最小系统跑通、屏/触摸/三传感器分别点亮、低功耗模式实测、确认选型可行</td></tr><tr><td data-label="阶段">驱动与框架</td><td data-label="时间">第 3–5 周</td><td data-label="我做的事">各外设驱动、触摸校准与手势、按键消抖、显示驱动与 LVGL 移植、状态机骨架、事件总线</td></tr><tr><td data-label="阶段">链路打通</td><td data-label="时间">第 6–8 周</td><td data-label="我做的事">传感链路端到端、触摸交互页面、振动提醒、BLE 连接与 Notify、历史存储</td></tr><tr><td data-label="阶段">同步与升级</td><td data-label="时间">第 9–10 周</td><td data-label="我做的事">历史分包同步与断点续传、OTA 双区与回滚</td></tr><tr><td data-label="阶段">调优与产测</td><td data-label="时间">第 11–12 周</td><td data-label="我做的事">功耗调优（对齐预算表）、异常注入测试、产测项（含触摸与振动）、试产联调</td></tr></tbody></table></div>
 <hr>
 <h3 id="5-9-我的产出物">5.9 我的产出物</h3>
 <ul>
-<li><strong>代码</strong>：传感驱动与算法模块、<strong>ST7735S 显示驱动 + LVGL 移植与页面</strong>、按键模块、BLE 应用层与同步模块、OTA 模块、状态机与功耗管理、产测模块。</li>
-<li><strong>文档</strong>：接口说明、状态迁移表、同步协议约定、OTA 流程说明、产测项清单、功耗预算表、问题跟踪记录。</li>
-<li><strong>验证</strong>：分状态功耗实测表、传感器对比测试记录、异常注入测试记录、试产问题闭环记录。</li>
+<li><strong>代码</strong>：传感驱动与算法模块、<strong>触摸驱动 + 校准 + 手势识别</strong>、显示驱动与 LVGL 双输入移植、按键模块、<strong>振动提醒模块</strong>、BLE 应用层与同步模块、OTA 模块、状态机与功耗管理、产测模块。</li>
+<li><strong>文档</strong>：接口说明、状态迁移表、同步协议约定、OTA 流程说明、产测项清单、功耗预算表、触摸校准记录、问题跟踪记录。</li>
+<li><strong>验证</strong>：分状态功耗实测表、传感器对比测试记录、触摸划线/校准记录、异常注入测试记录、试产问题闭环记录。</li>
 </ul>
 <hr>
 <h3 id="5-10-面试时怎么讲-1-分钟版">5.10 面试时怎么讲（1 分钟版）</h3>
-<blockquote><p>我在 W1 里主要接的是<strong>能独立闭环的链路</strong>，不碰射频底层和医学级标定这类需要跨专业背书的东西。</p><p></p><p>投入最多的是健康传感链路：从 MAX30102 的 FIFO 中断采集、佩戴检测，到去直流、带通、峰值检测、中值滤波，最后到置信度评分——<strong>置信度不够我宁可显示&quot;--&quot;也不硬给数</strong>。这条链路踩过 FIFO 读空、运动伪影、NTC 自热几个坑，都是靠改时序和加联动判据解决的。</p><p></p><p>界面这块是<strong>用 LVGL 做的</strong>：自己移植显示端口和输入设备，<code>flush_cb</code> 走 SPI 发送，<code>flush_ready</code> 放在发送完成回调里——这一条没做对就是画面撕裂。缓冲用的是 <strong>128×40 约 10 KB 分块</strong>，不是全帧：64 KB 虽然塞得下 40 KB 全帧，但塞完只剩 24 KB，协议栈和算法就没地方放了。</p><p></p><p>另外三块是中高的：BLE 的连接管理与历史分包同步（含断点续传）、OTA 双区升级（含&quot;连续 3 次启动失败自动回滚&quot;）、状态机与低功耗。产测是中等难度的，属于把边界清晰的活做扎实。</p><p></p><p>这套硬件最值得讲的是<strong>约束怎么串起来</strong>：64 KB RAM 让显示能上 10 KB 分块但仍不做全帧；六轴有陀螺 → 抬腕可以上双判据，但<strong>陀螺必须门控</strong>否则续航崩；彩屏背光 + 250 mAh → 亮屏时长和背光档位直接决定续航能不能稳稳守住 7 天。<strong>每一处硬件取舍最后都落到了软件的一条具体规则上。</strong></p></blockquote>
+<blockquote><p>我在 W1 里主要接的是<strong>能独立闭环的链路</strong>，不碰射频底层和医学级标定这类需要跨专业背书的东西。</p><p></p><p>投入最多的是健康传感链路：从 MAX30102 的 FIFO 中断采集、佩戴检测，到去直流、带通、峰值检测、中值滤波，最后到置信度评分——<strong>置信度不够我宁可显示&quot;--&quot;也不硬给数</strong>。</p><p></p><p>交互这块是<strong>触摸 + 按键双输入</strong>：CST816D 触摸驱动、四点校准、手势识别都是我自己做的，LVGL 里注册了两个输入设备——触摸走 pointer、按键走 keypad，共用一套焦点。<code>flush_cb</code> 走 SPI 发送，<code>flush_ready</code> 放在发送完成回调里，这一条没做对就是画面撕裂。缓冲用 <strong>128×40 约 10 KB 分块</strong>，不做全帧，因为 64 KB 塞下 40 KB 全帧后只剩 24 KB，协议栈和算法就没地方放了。</p><p></p><p>另外几块是中高的：BLE 连接管理与历史分包同步（含断点续传）、OTA 双区升级（含&quot;连续 3 次启动失败自动回滚&quot;）、状态机与低功耗。振动提醒和产测是中等难度的，属于把边界清晰的活做扎实。</p><p></p><p>这套硬件最值得讲的是<strong>约束怎么串起来</strong>：64 KB RAM 决定显示走 10 KB 分块；六轴有陀螺 → 抬腕能上双判据，但<strong>陀螺必须门控</strong>否则续航崩；<strong>振动马达的瞬时电流会拉低电压，所以振动期间的电量采样必须标记无效</strong>，否则一次振动就误报低电；彩屏背光 + 250 mAh → 亮屏时长和背光档位直接决定续航能不能守住 7 天。<strong>每一处硬件取舍最后都落到了软件的一条具体规则上。</strong></p></blockquote>
 <hr>
 <h2 id="六-几个必须能讲清的设计取舍">六、几个必须能讲清的设计取舍</h2>
-<div class="table-wrap"><table><thead><tr><th>取舍点</th><th>选择</th><th>理由</th></tr></thead><tbody><tr><td data-label="取舍点"><strong>主控：CH32V208 vs 其他 BLE SoC</strong></td><td data-label="选择"><strong>CH32V208</strong></td><td data-label="理由">单芯片搞定 MCU + 射频，<strong>64 KB SRAM 给显示与算法留出余量</strong>；官方 SDK（TMOS + BLE 协议栈）配套完整。代价是<strong>待机电流需实测</strong>——它不是专为低功耗优化的型号</td></tr><tr><td data-label="取舍点"><strong>系统：官方 TMOS vs 移植 FreeRTOS/RT-Thread</strong></td><td data-label="选择"><strong>官方 TMOS</strong></td><td data-label="理由">协议栈与内核是官方配套，例程、勘误、稳定性有保障；3 个月周期里移植第三方内核的收益不抵风险</td></tr><tr><td data-label="取舍点"><strong>屏：OLED vs TFT-LCD</strong></td><td data-label="选择"><strong>TFT-LCD 彩屏（ST7735S）</strong></td><td data-label="理由">彩屏观感与交互上限高得多；代价是必须改 SPI、必须分块渲染、必须靠背光管理守住续航</td></tr><tr><td data-label="取舍点"><strong>电池：200 vs 250 mAh</strong></td><td data-label="选择"><strong>250 mAh</strong></td><td data-label="理由">200 mAh 实测刚好卡在 7 天、<strong>零余量</strong>，用户多看几眼表盘就守不住；250 mAh 实测约 9 天，才让&quot;标称 7 天&quot;可承诺。代价是体积与成本上升</td></tr><tr><td data-label="取舍点"><strong>显示接口：IIC vs SPI</strong></td><td data-label="选择"><strong>4 线 SPI</strong></td><td data-label="理由">整帧 40 KB，IIC 400 kHz 要 800 ms/帧，动画不可能；SPI 20 MHz 约 16 ms</td></tr><tr><td data-label="取舍点"><strong>显存：全帧 vs 分块</strong></td><td data-label="选择"><strong>分块（128×40，10 KB）</strong></td><td data-label="理由">64 KB 能塞下 40 KB 全帧，但塞完只剩 24 KB 给协议栈与算法，反而更紧</td></tr><tr><td data-label="取舍点"><strong>UI：裸写 vs LVGL</strong></td><td data-label="选择"><strong>LVGL</strong></td><td data-label="理由">彩色界面控件与动画手写成本太高；64 KB 下 LVGL 内存池能放到 16 KB，partial buffer 模式正好匹配 10 KB 分块</td></tr><tr><td data-label="取舍点"><strong>加速度计：六轴 vs 三轴</strong></td><td data-label="选择"><strong>QMI8658A 六轴</strong></td><td data-label="理由">三轴做抬腕只能靠重力方向，误亮和漏亮只能二选一；六轴有角速度，能上双判据。<strong>代价是陀螺必须默认关、按需开</strong>，否则待机功耗失控</td></tr><tr><td data-label="取舍点">心率：连续 vs 点测</td><td data-label="选择">默认点测（10 min 一次），运动/页面内连续</td><td data-label="理由">连续测量是续航第一杀手，点测把日均功耗从约 30 mAh 降到约 4 mAh</td></tr><tr><td data-label="取舍点">计步：MCU 算 vs 传感器内置</td><td data-label="选择">MCU 侧算法</td><td data-label="理由">参数可调、过程可见、便于加自适应阈值；内置方案是黑盒，出问题没法定位</td></tr><tr><td data-label="取舍点">OTA：单区 vs 双区</td><td data-label="选择">双区（运行 + 备份）</td><td data-label="理由">单区升级中途掉电必砖；双区最坏情况只是升级失败，旧固件仍可启动</td></tr><tr><td data-label="取舍点">数据：实时上传 vs 本地缓存</td><td data-label="选择">本地存储 + 按需同步</td><td data-label="理由">蓝牙常连耗电，本地存 7 天再批量同步更省电，也支持离线使用</td></tr><tr><td data-label="取舍点">抬腕：常开 vs 中断唤醒</td><td data-label="选择">QMI8658A Motion 中断做一级唤醒，<strong>陀螺仅在判定窗口内开启</strong></td><td data-label="理由">常开采样功耗高；陀螺常开更会把待机从 0.12 mA 抬到毫安级，中断唤醒 + 陀螺门控才能压住</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>取舍点</th><th>选择</th><th>理由</th></tr></thead><tbody><tr><td data-label="取舍点"><strong>主控：CH32V208</strong></td><td data-label="选择"><strong>CH32V208</strong></td><td data-label="理由">单芯片搞定 MCU + 射频，<strong>64 KB SRAM 给显示与算法留出余量</strong>；官方 SDK（TMOS + BLE 协议栈）配套完整。代价是<strong>待机电流需实测</strong></td></tr><tr><td data-label="取舍点"><strong>系统：官方 TMOS vs 移植 FreeRTOS/RT-Thread</strong></td><td data-label="选择"><strong>官方 TMOS</strong></td><td data-label="理由">协议栈与内核是官方配套，例程、勘误、稳定性有保障；3 个月周期里移植第三方内核的收益不抵风险</td></tr><tr><td data-label="取舍点"><strong>屏：ST7735S vs ST7789</strong></td><td data-label="选择"><strong>按模组定，基线用 ST7735S 128×160</strong></td><td data-label="理由">128×160 整帧 40 KB 与 64 KB RAM 匹配度最好；ST7789 上到 240×240 整帧 115 KB，单帧 46 ms、RAM 放不下，缓冲要重算。<strong>分辨率不是越高越好，要看带宽与 RAM 兜不兜得住</strong></td></tr><tr><td data-label="取舍点"><strong>触摸：CST816S vs CST816D</strong></td><td data-label="选择"><strong>按模组定（两者封装/固件版本不同）</strong></td><td data-label="理由">同一系列，寄存器与时序基本兼容；选型看模组供应与镜片贴合方案，软件按实际型号核对 ID 与校准流程</td></tr><tr><td data-label="取舍点"><strong>电池：250 mAh</strong></td><td data-label="选择"><strong>250 mAh</strong></td><td data-label="理由">23.6 mAh/天 的预算下，250 mAh 实测约 8.5 天，7 天可承诺；200 mAh 实测约 6.8 天守不住。<strong>容量是按预算反推的下限再加余量</strong></td></tr><tr><td data-label="取舍点"><strong>显示接口：IIC vs SPI</strong></td><td data-label="选择"><strong>4 线 SPI</strong></td><td data-label="理由">整帧 40 KB，IIC 400 kHz 要 800 ms/帧，动画不可能；SPI 20 MHz 约 16 ms</td></tr><tr><td data-label="取舍点"><strong>显存：全帧 vs 分块</strong></td><td data-label="选择"><strong>分块（128×40，10 KB）</strong></td><td data-label="理由">64 KB 能塞下 40 KB 全帧，但塞完只剩 24 KB 给协议栈与算法，反而更紧</td></tr><tr><td data-label="取舍点"><strong>UI：裸写 vs LVGL</strong></td><td data-label="选择"><strong>LVGL</strong></td><td data-label="理由">触摸控件、列表滚动、动画手写成本太高；LVGL 的 pointer 输入设备与 partial buffer 模式正好匹配这套硬件</td></tr><tr><td data-label="取舍点"><strong>交互：触摸 vs 按键</strong></td><td data-label="选择"><strong>触摸为主，按键兜底</strong></td><td data-label="理由">触摸给&quot;点哪里&quot;的直觉操作，按键给固定语义与失效兜底（戴手套/湿手/触摸故障）。<strong>两者不是替代关系，是互补</strong></td></tr><tr><td data-label="取舍点"><strong>IMU：六轴 vs 三轴</strong></td><td data-label="选择"><strong>QMI8658A 六轴</strong></td><td data-label="理由">三轴做抬腕只能靠重力方向，误亮和漏亮只能二选一；六轴有角速度，能上双判据。<strong>代价是陀螺必须默认关、按需开</strong></td></tr><tr><td data-label="取舍点"><strong>振动：马达直驱 vs MOS 驱动</strong></td><td data-label="选择"><strong>AO3400A 低边开关 + 续流二极管</strong></td><td data-label="理由">马达几十 mA，GPIO 驱不动；感性负载不加续流会击穿 MOS</td></tr><tr><td data-label="取舍点">心率：连续 vs 点测</td><td data-label="选择">默认点测（10 min 一次），运动/页面内连续</td><td data-label="理由">连续测量是续航第一杀手</td></tr><tr><td data-label="取舍点">计步：MCU 算 vs 传感器内置</td><td data-label="选择">MCU 侧算法</td><td data-label="理由">参数可调、过程可见、便于加自适应阈值；内置方案是黑盒</td></tr><tr><td data-label="取舍点">OTA：单区 vs 双区</td><td data-label="选择">双区（运行 + 备份）</td><td data-label="理由">单区升级中途掉电必砖；双区最坏只是升级失败，旧固件仍可启动</td></tr><tr><td data-label="取舍点">数据：实时上传 vs 本地缓存</td><td data-label="选择">本地存储 + 按需同步</td><td data-label="理由">蓝牙常连耗电，本地存 7 天再批量同步更省电，也支持离线使用</td></tr><tr><td data-label="取舍点">抬腕：常开 vs 中断唤醒</td><td data-label="选择">QMI8658A Motion 中断做一级唤醒，<strong>陀螺仅在判定窗口内开启</strong></td><td data-label="理由">常开采样功耗高；陀螺常开更会把待机从 0.15 mA 抬到毫安级</td></tr></tbody></table></div>
 <hr>
 <h2 id="七-面试高频追问与答法">七、面试高频追问与答法</h2>
-<p><strong>Q1：7 天续航怎么算出来的？彩屏配 250 mAh 够吗？</strong> 按场景列功耗预算（见 4.16），日均 22.7 mAh，250 mAh ÷ 22.7 ≈ 11.0 天理论值，实测约 9 天，<strong>标称只写 7 天</strong>。<strong>关键要主动说清三件事</strong>：① 亮屏是唯一大变量（1.1 h 亮屏合计占 15.6 mAh，是待机的近 6 倍），所以 5 s 交互节流和运动降亮度是硬约束；② 余量是留给&quot;用户实际亮屏更长&quot;和&quot;电池低温衰减&quot;的，不是白留的；③ <strong>如果只给 200 mAh，理论 8.8 天、实测刚好卡在 7 天，一点余量都没有</strong> —— 加到 250 mAh 是为了让 7 天可承诺。</p>
-<p><strong>Q2：抬腕亮屏怎么判？陀螺一直开着不是很耗电吗？</strong> 判据是<strong>加速度 + 角速度双条件</strong>：加速度计常开做 Motion 中断一级唤醒，中断后<strong>才打开陀螺</strong>采 300–500 ms，要求&quot;主轴角速度峰值 &gt; 60 °/s&quot;且&quot;重力在表盘法线轴投影由负变正、幅度 &gt; 0.5 g&quot;同时成立，最后加 1.0 s 冷却。<strong>关键在功耗纪律</strong>：陀螺默认关闭，只在疑似抬腕的短暂窗口内开启——陀螺电流是加速度的几十倍，常开会把待机从 0.12 mA 抬到毫安级，7 天续航直接崩。这一条被追问的概率很高，答得出&quot;门控&quot;才算真做过。</p>
-<p><strong>Q2b：为什么不用三轴方案？</strong> 三轴没有角速度，抬腕只能靠重力方向加变化率去猜，<strong>误亮和漏亮只能二选一</strong>——阈值调松就走路摆臂连亮，调紧就慢慢抬手不亮。六轴多花几毛钱，换来的是这对矛盾能真正解决。</p>
-<p><strong>Q3：OTA 中途断电会不会变砖？</strong> 不会。固件只写备份区，运行区不动；掉电最多是&quot;这次升级失败&quot;，下次启动仍跑旧固件。校验用整包 CRC32，通过才置升级标志；<strong>新固件连续 3 次启动没置&quot;成功&quot;标志就自动回滚</strong>，防的正是&quot;刷进去了但跑飞&quot;这种最难查的情况。</p>
-<p><strong>Q4：蓝牙老是断怎么办？</strong> 先分类断开原因，再做分级退避重连（20 ms×3 → 1/2/4…30 s），重连后必须重订 Notify 并做断点续传；同时用连接参数协商降低平均功耗。</p>
-<p><strong>Q5：心率测不准的场景？</strong> 运动伪影、佩戴过松、低温末梢血流差、深色皮肤（LED 电流不足）。对应手段：加速度方差判运动、DC 值判佩戴、LED 电流自适应、置信度不足时显示&quot;--&quot;不硬出数。</p>
-<p><strong>Q6：IIC 上挂了几个器件，怎么保证不互相影响？</strong> 只有 MAX30102 和 QMI8658A 两个（屏走 SPI、Flash 走 SPI）。手段：地址区分 + 每次访问带超时 + 失败重试 + 死锁用 9 个 SCL 脉冲解锁；两个传感器分时访问，避免长占用。</p>
-<p><strong>Q7：屏和 Flash 都挂在 SPI 上，会不会互相影响？</strong> 会，这是这套硬件必须处理的问题。两个具体冲突：① Flash <strong>扇区擦除 30–50 ms</strong> 期间总线被占，刷屏会看到撕裂；② 读字库时会挤占总线，帧率下降。处理办法是把 Flash 操作<strong>排到帧间隙</strong>、存储任务优先级最低、擦除前先置&quot;显示降载&quot;标志（停动画、只刷必要区域）。</p>
-<p><strong>Q8：看门狗会不会误复位？</strong> 喂狗前检查各任务心跳计数，只有全部推进才喂；长耗时操作（Flash 擦除、大块刷屏）分段执行并在中间喂狗，避免正常业务被误判。</p>
-<p><strong>Q9：你在项目里具体负责哪部分？</strong> 系统状态机与低功耗、<strong>LVGL 界面与显示驱动</strong>、BLE 连接与同步、OTA 与回退、产测项——按简历职责说，避免夸大成&quot;独立完成全部&quot;。</p>
-<p><strong>Q10：RAM 这么紧张，LVGL 怎么跑起来？</strong> 用 LVGL 的 <strong>partial buffer 模式</strong>：申请 <strong>128×40×2 ≈ 10 KB</strong> 的缓冲，LVGL 在这块里渲染，画满就调 <code>flush_cb</code>，由 SPI 送到屏上，送完再回来画下一块。<strong>64 KB 虽然勉强塞得下 40 KB 全帧，但塞进去只剩 24 KB 给协议栈和算法，反而更紧张</strong>，所以仍不做全帧。<code>flush_ready</code> 必须在发送完成回调里调用。LVGL 内存池用静态分配（16 KB），页面切换复用对象防碎片。</p>
-<p><strong>Q11：为什么不直接上更快的并口（8080）屏？</strong> 并口要占 16 根数据线 + 若干控制线，手环这种小板子 IO 根本不够，布线也难；SPI 4 线在 20 MHz 下整帧 16 ms，对手环 20 fps 的界面需求完全够用。<strong>接口选型是被 IO 数量和实际带宽需求共同约束的，不是越快越好。</strong></p>
-<p><strong>Q12：为什么用沁恒官方 TMOS 而不是 FreeRTOS？</strong> 三个现实理由：① 协议栈与内核是官方配套的，BLE 协议栈是闭源库、和内核的配合、时序、勘误都有官方保障，自己移植内核要处理协议栈中断优先级与内存分配冲突；② 3 个月周期下，第三方内核移植的收益不抵风险；③ 官方例程与产测工具链现成。 <strong>但也要说清代价</strong>：生态资料少、遇到问题可参考的开源代码少，RAM 预算要自己抠。</p>
-<p><strong>Q13：彩屏 + 250 mAh，续航怎么守住 7 天？</strong> 四步：① <strong>息屏立刻关背光 + 面板 sleep</strong>（背光是第一耗电大户，比其他优化都优先）；② 背光分 5 档、按场景降档（运动 40%、夜间最低档、低电逐级压）；③ 心率点测 + 亮屏超时压到 5 s + 广播慢档；④ 预算排到 22.7 mAh/天，留 36% 余量覆盖重度使用与电池衰减。<strong>四条叠起来才守住 7 天，缺任何一条都不成立。</strong></p>
-<p><strong>Q14：侧按贴片开关和普通按键有什么不一样？</strong> 主要在<strong>消抖策略</strong>上：行程短、触点动作快，轻按容易在临界点反复通断。处理办法是① 按下沿和<strong>抬起沿都要连续稳定 20 ms 才确认</strong>；② 同一按键 100 ms 内的重复沿判为机械抖动丢弃；③ 产测专门加&quot;轻按不导通&quot;和&quot;临界点连击&quot;两项验证。<strong>这题面试官很可能顺着问，能答出来说明你真做过。</strong></p>
+<p><strong>Q1：7 天续航怎么算出来的？彩屏配 250 mAh 够吗？</strong> 按场景列功耗预算（见 4.18），日均 23.6 mAh，250 mAh ÷ 23.6 ≈ 10.6 天理论值，实测约 8.5 天，<strong>标称只写 7 天</strong>。<strong>关键要主动说清三件事</strong>：① 亮屏是最大变量（1.1 h 亮屏合计占 15.6 mAh，是待机的近 5 倍），所以 5 s 交互节流和运动降亮度是硬约束；② 触摸必须分状态——息屏低功耗监测、亮屏才全速扫描，否则待机翻三倍；③ 余量是留给&quot;用户实际亮屏更长&quot;&quot;振动用得多&quot;和&quot;电池低温衰减&quot;的，不是白留的。</p>
+<p><strong>Q2：抬腕亮屏怎么判？陀螺一直开着不是很耗电吗？</strong> 判据是<strong>加速度 + 角速度双条件</strong>：加速度计常开做 Motion 中断一级唤醒，中断后<strong>才打开陀螺</strong>采 300–500 ms，要求&quot;主轴角速度峰值 &gt; 60 °/s&quot;且&quot;重力在表盘法线轴投影由负变正、幅度 &gt; 0.5 g&quot;同时成立，最后加 1.0 s 冷却。<strong>关键在功耗纪律</strong>：陀螺默认关闭，只在疑似抬腕的短暂窗口内开启——陀螺电流是加速度的几十倍，常开 7 天续航直接崩。这一条答得出&quot;门控&quot;才算真做过。</p>
+<p><strong>Q3：触摸和按键为什么都要？只做触摸不行吗？</strong> 不行。触摸解决&quot;点哪里&quot;，但有三类场景它靠不住：<strong>戴手套、手指有水、触摸 IC 故障</strong>。按键是兜底——触摸挂了自动切纯按键模式，业务不中断。反过来只有按键也不行，因为彩屏上点图标、滑列表、划表盘都要坐标。<strong>两者是互补，不是替代。</strong></p>
+<p><strong>Q4：触摸误触怎么处理？</strong> 三类误触分别处理：① <strong>沾水/汗</strong>——要求连续 2 帧坐标稳定才认可，检测到大面积突变直接丢弃；② <strong>贴脸</strong>——结合 QMI8658A 姿态判断，表盘朝脸且动作剧烈时短暂屏蔽触摸；③ <strong>滑动误判点击</strong>——位移超阈值立即锁定为滑动，不再判点击。</p>
+<p><strong>Q5：振动马达为什么要加 MOS？直接 GPIO 驱动不行吗？</strong> 马达工作电流几十 mA，MCU 的 GPIO 驱动能力只有几 mA，直接驱会拉不动、甚至损坏 IO。所以用 <strong>AO3400A 做低边开关</strong>，GPIO 只驱动栅极（几乎不耗电流）。另外马达是感性负载，<strong>必须加续流二极管</strong>，否则断电瞬间的反向电动势会击穿 MOS。</p>
+<p><strong>Q6：振动会不会影响低电检测？</strong> 会，这是必须处理的点。马达启动瞬间电流冲击拉低电池电压，如果同时背光高亮 + BLE 发射，可能触发误低电关机。三条规则：① 振动与背光软启动错开；② <strong>振动期间的电压采样标记为无效</strong>，不参与低电判定；③ 低电（&lt;10%）时禁用振动。</p>
+<p><strong>Q7：OTA 中途断电会不会变砖？</strong> 不会。固件只写备份区，运行区不动；掉电最多是&quot;这次升级失败&quot;，下次启动仍跑旧固件。校验用整包 CRC32，通过才置升级标志；<strong>新固件连续 3 次启动没置&quot;成功&quot;标志就自动回滚</strong>，防的正是&quot;刷进去了但跑飞&quot;。</p>
+<p><strong>Q8：IIC 上挂了三个器件，怎么保证不互相影响？</strong> MAX30102（0x57）、QMI8658A、CST816D（0x15）。手段：地址区分 + 每个器件独立访问窗口 + 每次访问带超时 + 失败重试 + 任一器件拉死总线就用 <strong>9 个 SCL 脉冲 + STOP 解锁</strong>后重新初始化。调度原则：<strong>触摸要快</strong>（否则手感迟钝，中断后优先响应）、<strong>心率不能丢样</strong>（采样窗口内优先级最高）、<strong>抬腕窗口内 IMU 独占</strong>。</p>
+<p><strong>Q9：屏和 Flash 都挂在 SPI 上，会不会互相影响？</strong> 会，这是这套硬件必须处理的问题。两个具体冲突：① Flash <strong>扇区擦除 30–50 ms</strong> 期间总线被占，刷屏会看到撕裂；② 读字库时会挤占总线，帧率下降。处理办法是把 Flash 操作<strong>排到帧间隙</strong>、存储任务优先级最低、擦除前先置&quot;显示降载&quot;标志。</p>
+<p><strong>Q10：看门狗会不会误复位？</strong> 喂狗前检查各任务心跳计数（含触摸任务），只有全部推进才喂；长耗时操作（Flash 擦除、大块刷屏）分段执行并在中间喂狗，避免正常业务被误判。</p>
+<p><strong>Q11：你在项目里具体负责哪部分？</strong> 系统状态机与低功耗、<strong>触摸 + 按键 + LVGL 界面链路</strong>、振动提醒、BLE 连接与同步、OTA 与回退、产测项——按简历职责说，避免夸大成&quot;独立完成全部&quot;。</p>
+<p><strong>Q12：RAM 怎么分配的？LVGL 怎么跑起来？</strong> 64 KB 分配：显示缓冲 10 KB（128×40 分块）、LVGL 内存池 16 KB、协议栈与算法 20–25 KB、栈与全局 4–6 KB，剩 8–16 KB 余量。LVGL 用 <strong>partial buffer 模式</strong>，画满一块就 <code>flush_cb</code> 送出去，<code>flush_ready</code> 必须在发送完成回调里调。<strong>不做全帧</strong>：40 KB 全帧塞进去只剩 24 KB，协议栈就死了。</p>
+<p><strong>Q13：为什么不直接上更快的并口（8080）屏？</strong> 并口要占 16 根数据线 + 若干控制线，手环这种小板子 IO 根本不够，布线也难；SPI 4 线在 20 MHz 下整帧 16 ms，对手环 20 fps 的界面需求完全够用。<strong>接口选型是被 IO 数量和实际带宽需求共同约束的，不是越快越好。</strong></p>
+<p><strong>Q14：为什么用沁恒官方 TMOS 而不是 FreeRTOS？</strong> 三个现实理由：① 协议栈与内核是官方配套的，BLE 协议栈是闭源库、和内核的配合、时序、勘误都有官方保障；② 3 个月周期下，第三方内核移植的收益不抵风险；③ 官方例程与产测工具链现成。<strong>代价是生态资料少，RAM 预算要自己抠。</strong></p>
+<p><strong>Q15：彩屏 + 250 mAh，续航怎么守住 7 天？</strong> 五步：① <strong>息屏立刻关背光 + 面板 sleep</strong>（第一优先）；② 背光分 5 档按场景降；③ <strong>触摸分状态</strong>（息屏低功耗、亮屏全速）；④ 心率点测 + 亮屏超时 5 s + 广播慢档；⑤ 预算排到 23.6 mAh/天，留 34% 余量。<strong>五条叠起来才守住 7 天，缺任何一条都不成立。</strong></p>
+<p><strong>Q16：侧按贴片开关和普通按键有什么不一样？</strong> 主要在<strong>消抖策略</strong>：行程短、触点动作快，轻按容易在临界点反复通断。处理办法是① 按下沿和<strong>抬起沿都要连续稳定 20 ms 才确认</strong>；② 同一按键 100 ms 内的重复沿判为机械抖动丢弃；③ 产测专门加&quot;轻按不导通&quot;和&quot;临界点连击&quot;两项验证。</p>
 <hr>
 <h2 id="八-面试前需要用手册核对的参数-避免说错">八、面试前需要用手册核对的参数（避免说错）</h2>
 <ul>
-<li>[ ] <strong>W25Q16DV 的实际容量</strong>（<strong>Winbond 命名：16 = 16 Mbit = 2 MB；若丝印是 W25Q80DV 则只有 1 MB</strong>）</li>
-<li>[ ] <strong>CH32V208 的 BLE 待机电流</strong>（<strong>最关键的一项，必须实测</strong>；CH582M 的 0.12 mA 不能直接沿用）</li>
-<li>[ ] CH32V208 的 Flash / RAM 容量与最高主频（以官方手册为准）</li>
+<li>[ ] <strong>W25Q16DV 的实际容量</strong>（16 = 16 Mbit = 2 MB；丝印若不是此型号则分区要重算）</li>
+<li>[ ] <strong>CH32V208 的 BLE 待机电流</strong>（<strong>最关键的一项，必须实测</strong>）</li>
+<li>[ ] CH32V208 的 Flash / RAM 容量与最高主频</li>
 <li>[ ] CH32V208 支持的 BLE 版本与最大连接数</li>
 <li>[ ] CH32V208 的 SPI 主机最高时钟（文中按 20 MHz 估算帧耗时）</li>
-<li>[ ] ST7735S 的实际分辨率与色深（<strong>128×160 / RGB565 是常见配置，但也有 132×162 等变体</strong>）</li>
+<li>[ ] <strong>屏的实际型号与分辨率</strong>（ST7735S 128×160 / ST7789 135×240 或 240×240），换屏必须重算带宽与缓冲</li>
+<li>[ ] <strong>CST816S/D 的 IIC 地址、芯片 ID 寄存器、手势寄存器定义、低功耗模式电流</strong></li>
+<li>[ ] <strong>触摸四点校准的偏移与缩放算法、防误触阈值</strong></li>
+<li>[ ] <strong>0827 马达的额定电压、工作电流、启动电压阈值</strong></li>
+<li>[ ] <strong>AO3400A 的 Rds(on) 与栅极阈值电压、续流二极管型号</strong></li>
 <li>[ ] PTS847MM160SMTR2 的实际行程、按键寿命与抖动特性</li>
-<li>[ ] QMI8658A 的 IIC 地址、量程档位、ODR、中断配置项与<strong>陀螺开关的时序开销</strong></li>
+<li>[ ] QMI8658A 的 IIC 地址、量程档位、ODR、中断配置项与陀螺开关的时序开销</li>
 <li>[ ] MAX30102 的 FIFO 深度与 Part ID 值</li>
 <li>[ ] 所用 SPI Flash 的 JEDEC ID 与扇区大小</li>
 <li>[ ] 充电管理 IC 的具体型号与状态脚有效电平</li>
+<li>[ ] 扬兴 YST310S 的负载电容与频偏指标</li>
 </ul>
-<blockquote><p>说明：上表为&quot;自查清单&quot;，文中凡是写&quot;以手册为准&quot;的地方，面试前务必确认一遍；参数说错比不说更扣分。</p><p><strong>这套硬件最该守住的三个答案</strong>：① 64 KB 仍不做全帧缓冲（塞得下但会挤死协议栈），显示用 10 KB 分块；② 六轴抬腕靠角速度 + 重力双判据，但<strong>陀螺必须默认关、按需开</strong>；③ 250 mAh + 彩屏 → 预算排 22.7 mAh/天、留 36% 余量，亮屏时长和背光档位直接决定续航。</p></blockquote>
+<blockquote><p>说明：上表为&quot;自查清单&quot;，文中凡是写&quot;以手册为准&quot;的地方，面试前务必确认一遍；参数说错比不说更扣分。</p><p><strong>这套硬件最该守住的四个答案</strong>：① 64 KB 不做全帧缓冲（塞得下但会挤死协议栈），显示走 10 KB 分块；② 六轴抬腕靠角速度 + 重力双判据，但<strong>陀螺必须默认关、按需开</strong>；③ <strong>触摸为主、按键兜底</strong>，触摸挂了自动降级；④ <strong>振动期间电量采样必须无效化</strong>，否则一次振动就误报低电。</p></blockquote>
 <hr>
-<p><em>文档版本：v3.0　更新：主控 CH582M→CH32V208（64 KB SRAM）、加速度计 QMA6100P→QMI8658A（六轴）、Flash W25Q80DV→W25Q16DV（2 MB），并连带重算 RAM 预算、显示缓冲与抬腕判据　适用：面试讲解 / 项目复盘</em></p>
+<p><em>文档版本：v4.0　配置：CH32V208（64 KB SRAM）+ ST7735S/ST7789 彩屏 + CST816S/D 触摸 + 2×PTS847MM160SMTR2 侧按 + MAX30102 + NTC 10K 3950 + QMI8658A 六轴 + W25Q16DV 2 MB + 0827 马达/AO3400A + 扬兴 YST310S + 250 mAh　适用：面试讲解 / 项目复盘</em></p>
       </article>
     </div>
   </div>
