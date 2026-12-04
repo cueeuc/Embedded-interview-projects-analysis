@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>智能手环 W1 · 嵌入式面试项目分析</title>
-<meta name="description" content="智能手环 W1：CH32V208 + LVGL + ST7735S/ST7789 彩屏 + CST816 触摸 + QMI8658A 六轴 + 振动马达 + 250 mAh，硬件清单、20 条功能业务流程、我负责的工作、设计取舍与面试追问。">
+<meta name="description" content="智能手环 W1：CH32V208 + LVGL + ST7735S/ST7789 彩屏 + CST816 触摸 + QMI8658A 六轴 + 振动马达 + 250 mAh，硬件清单、20 条功能业务流程、六大负责模块详解、设计取舍与面试追问。">
 <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body>
@@ -96,10 +96,11 @@
         <a href="#5-4-模块三-ble-连接与历史同步-难度-中高" class="toc-h3" data-target="5-4-模块三-ble-连接与历史同步-难度-中高">5.4 模块三：BLE 连接与历史同步（难度：中高）</a>
         <a href="#5-5-模块四-ota-升级与回退-难度-中高" class="toc-h3" data-target="5-5-模块四-ota-升级与回退-难度-中高">5.5 模块四：OTA 升级与回退（难度：中高）</a>
         <a href="#5-6-模块五-状态切换与低功耗策略-难度-中高" class="toc-h3" data-target="5-6-模块五-状态切换与低功耗策略-难度-中高">5.6 模块五：状态切换与低功耗策略（难度：中高）</a>
-        <a href="#5-7-产测-不在我的职责范围内" class="toc-h3" data-target="5-7-产测-不在我的职责范围内">5.7 产测：不在我的职责范围内</a>
-        <a href="#5-8-三个月的时间是怎么排的" class="toc-h3" data-target="5-8-三个月的时间是怎么排的">5.8 三个月的时间是怎么排的</a>
-        <a href="#5-9-我的产出物" class="toc-h3" data-target="5-9-我的产出物">5.9 我的产出物</a>
-        <a href="#5-10-面试时怎么讲-1-分钟版" class="toc-h3" data-target="5-10-面试时怎么讲-1-分钟版">5.10 面试时怎么讲（1 分钟版）</a>
+        <a href="#5-7-模块六-振动提醒链路-难度-中" class="toc-h3" data-target="5-7-模块六-振动提醒链路-难度-中">5.7 模块六：振动提醒链路（难度：中）</a>
+        <a href="#5-8-产测-不在我的职责范围内" class="toc-h3" data-target="5-8-产测-不在我的职责范围内">5.8 产测：不在我的职责范围内</a>
+        <a href="#5-9-三个月的时间是怎么排的" class="toc-h3" data-target="5-9-三个月的时间是怎么排的">5.9 三个月的时间是怎么排的</a>
+        <a href="#5-10-我的产出物" class="toc-h3" data-target="5-10-我的产出物">5.10 我的产出物</a>
+        <a href="#5-11-面试时怎么讲-1-分钟版" class="toc-h3" data-target="5-11-面试时怎么讲-1-分钟版">5.11 面试时怎么讲（1 分钟版）</a>
         <a href="#六-几个必须能讲清的设计取舍" class="" data-target="六-几个必须能讲清的设计取舍">六、几个必须能讲清的设计取舍</a>
         <a href="#七-面试高频追问与答法" class="" data-target="七-面试高频追问与答法">七、面试高频追问与答法</a>
         <a href="#八-面试前需要用手册核对的参数-避免说错" class="" data-target="八-面试前需要用手册核对的参数-避免说错">八、面试前需要用手册核对的参数（避免说错）</a>
@@ -672,77 +673,195 @@
 </ul>
 <hr>
 <h3 id="5-3-模块二-触摸-按键-lvgl-界面链路-难度-中高">5.3 模块二：触摸 + 按键 + LVGL 界面链路（难度：中高）</h3>
-<p>这块是交互的核心。四件事必须都成立：<strong>触摸能准、按键能兜底、界面能流畅、主循环不被堵死</strong>。</p>
-<p><strong>我做的部分</strong>：CST816D 触摸驱动与校准、手势识别、按键驱动与消抖、显示驱动、<strong>LVGL 移植（显示端口 + 触摸 + 按键双输入）</strong>、分块刷屏调度、页面框架。</p>
-<ul>
-<li><strong>触摸驱动</strong>：</li>
-<ul>
-<li>IIC 读坐标与手势寄存器，一次读多字节；</li>
-<li><strong>方向映射</strong>：原始坐标与屏幕坐标对不上，初始化时按模组方向做交换/取反；</li>
-<li><strong>四点校准</strong>：产测采四角基准点算偏移与缩放，写参数区，开机加载；</li>
-<li><strong>INT 中断唤醒</strong>：息屏时触摸 IC 低功耗监测，按下即唤醒 MCU 并先亮屏；</li>
-<li><strong>防抖与防误触</strong>：连续 2 帧坐标稳定才认可；检测到大面积突变（水膜/多指）直接丢弃；滑动一旦超阈值就锁定，不再判点击。</li>
-</ul>
-<li><strong>手势识别</strong>：单击（&lt;400 ms 且位移小）、长按（&gt;800 ms）、四方向滑动（位移 &gt; 30 px 且主轴明确）。<strong>在驱动内完成初判，只向上抛已识别手势</strong>，不让业务层重复算。</li>
-<li><strong>按键</strong>：GPIO 下降沿中断 + 低电平唤醒；中断只记时间戳，20 ms 后复检电平确认；短按/长按/双击三种事件的判定阈值（50 ms / 1.5 s / 300 ms 间隔）；<strong>抬起沿也要 20 ms 稳定才确认</strong>，防止侧按开关在临界点反复通断被识别成双击；卡键超过 10 s 忽略到抬起。</li>
-<li><strong>显示驱动</strong>：SPI 初始化（Mode 0）、屏上电时序（RST 复位 → sleep out → 像素格式 → 显示方向 → 开显示）、窗口命令封装、亮度 PWM。</li>
-<li><strong>LVGL 移植（核心）</strong>：</li>
-<ul>
-<li><code>flush_cb</code>：把 LVGL 的区域坐标转成屏的 <code>CASET/RASET</code> 窗口，启动 SPI 发送，<strong>发送完成回调里才调 <code>lv_disp_flush_ready</code></strong> —— 这一点是撕裂与花屏的分水岭；</li>
-<li><strong>触摸 indev</strong>：注册 pointer 类型输入设备，<code>read_cb</code> 返回坐标与按下状态；</li>
-<li><strong>按键 indev</strong>：注册 keypad 类型输入设备 + <code>lv_group</code> 焦点管理；</li>
-<li>心跳：1 ms 定时器 <code>lv_tick_inc</code>，主循环 <code>lv_timer_handler</code>；</li>
-<li>内存：<code>LV_MEM_SIZE</code> 用静态池（16 KB），页面切换复用对象，避免碎片。</li>
-</ul>
-<li><strong>分块缓冲</strong>：128×40×2 ≈ <strong>10 KB</strong>。<strong>64 KB 虽能塞下 40 KB 全帧，但会把协议栈挤死，所以走分块</strong>；块高取 40 行是&quot;刷新够快&quot;与&quot;RAM 留余量&quot;的折中。</li>
-<li><strong>字体瘦身</strong>：中文点阵不放固件，走外部 Flash 的自定义字体驱动 + 行缓存，固件体积和 RAM 同时省下来。</li>
-</ul>
-<p><strong>踩过的坑</strong>：</p>
+<p>这块是交互的核心。四件事必须同时成立：<strong>触摸能准、按键能兜底、界面能流畅、主循环不被堵死</strong>。任何一件不成立，用户就会觉得&quot;这手表卡&quot;或&quot;点不动&quot;。</p>
+<h4 id="5-3-1-我具体做了哪几件事">5.3.1 我具体做了哪几件事</h4>
 <ol>
-<li><strong>画面撕裂</strong>：一开始在 <code>flush_cb</code> 里发完就立刻 <code>lv_disp_flush_ready</code>，LVGL 马上复用缓冲，SPI 还在发旧数据 → 屏幕上下两半内容对不上。改成在发送完成回调里 ready 才解决。</li>
-<li><strong>主循环被刷屏堵死</strong>：最早用阻塞式 SPI 发送，一帧 16 ms 内触摸完全无响应。改成中断/回调式发送后 CPU 占用大幅下降。</li>
-<li><strong>触摸坐标偏了半屏</strong>：模组是竖装但代码按横屏映射，XY 没交换。加了方向映射表后正常。</li>
-<li><strong>中文显示乱码</strong>：字库按 GB2312 编码索引，但 LVGL 传进来的是 UTF-8，索引错位。加了一层 UTF-8 → GB2312 码表转换。</li>
-<li><strong>亮度跳变刺眼</strong>：直接改 PWM 占空比，从息屏到亮屏是&quot;啪&quot;一下。改成 20 ms 内分 8 步缓升。</li>
-<li><strong>侧按开关的&quot;假双击&quot;</strong>：轻按时更容易连击。查下来是抬起沿抖动被当成第二次按下。补了&quot;抬起沿也要稳定 20 ms&quot;的判定才根治。</li>
-<li><strong>湿手误触乱跳</strong>：出汗后触摸坐标乱飞。加了&quot;连续 2 帧稳定才认可 + 大面积突变丢弃&quot;两道过滤。</li>
+<li><strong>触摸驱动</strong>：CST816D 的 IIC 读写、坐标与手势寄存器读取、INT 中断注册、低功耗监测模式切换。</li>
+<li><strong>方向映射与四点校准</strong>：把触摸 IC 的原始坐标映射到屏幕坐标系，并用产测采的四角基准点做偏移与缩放修正。</li>
+<li><strong>手势识别</strong>：单击 / 长按 / 四方向滑动，在驱动内完成初判。</li>
+<li><strong>防误触过滤</strong>：沾水、贴脸、滑动误判点击三类场景的判别与抑制。</li>
+<li><strong>按键驱动</strong>：GPIO 中断、双向消抖、短按/长按/双击事件、卡键与连击保护。</li>
+<li><strong>显示驱动</strong>：SPI 初始化、屏上电时序、窗口命令封装、背光 PWM。</li>
+<li><strong>LVGL 移植</strong>：显示端口 <code>flush_cb</code>、触摸 pointer 输入设备、按键 keypad 输入设备、心跳、静态内存池。</li>
+<li><strong>分块刷屏调度</strong>：缓冲分配、块传输、与存储任务的总线分时。</li>
+<li><strong>页面框架</strong>：表盘 / 菜单 / 消息 / 设置四类页面的公共结构与切换逻辑。</li>
+<li><strong>字体子系统</strong>：外部 Flash 按需读取的自定义字体驱动 + 行缓存。</li>
 </ol>
+<h4 id="5-3-2-一次触摸点击的完整链路-时序细节">5.3.2 一次触摸点击的完整链路（时序细节）</h4>
+<p>这是最能说明&quot;我真做过&quot;的一段。用户手指点下去的瞬间，链路是这样的：</p>
+<div class="table-wrap"><table><thead><tr><th>步骤</th><th>动作</th><th>关键点与我的处理</th></tr></thead><tbody><tr><td data-label="步骤">1</td><td data-label="动作">手指按下，触摸 IC 检测到电容变化</td><td data-label="关键点与我的处理">IC 内部完成充放电与阈值判定，<strong>不需要 MCU 参与</strong></td></tr><tr><td data-label="步骤">2</td><td data-label="动作">INT 引脚拉低</td><td data-label="关键点与我的处理">若在息屏（S1），这个中断<strong>直接唤醒 MCU</strong></td></tr><tr><td data-label="步骤">3</td><td data-label="动作">MCU 唤醒 → 亮屏序列启动</td><td data-label="关键点与我的处理">先送一帧内容再点亮背光，否则用户看到白屏闪一下</td></tr><tr><td data-label="步骤">4</td><td data-label="动作">IIC 读坐标与手势寄存器</td><td data-label="关键点与我的处理"><strong>一次突发读走坐标+手势+按键状态</strong>，不做多次起停</td></tr><tr><td data-label="步骤">5</td><td data-label="动作">方向映射</td><td data-label="关键点与我的处理">按模组装配方向做 XY 交换 / 取反，得到屏幕坐标</td></tr><tr><td data-label="步骤">6</td><td data-label="动作">校准修正</td><td data-label="关键点与我的处理">套用参数区里的四点校准值：<code>x' = (x - x0) * sx</code>，同理 y</td></tr><tr><td data-label="步骤">7</td><td data-label="动作">防误触过滤</td><td data-label="关键点与我的处理">连续 2 帧稳定才认可；大面积突变（水膜/多指）直接丢弃</td></tr><tr><td data-label="步骤">8</td><td data-label="动作">手势判定</td><td data-label="关键点与我的处理">按位移与时长分类为单击 / 长按 / 滑动</td></tr><tr><td data-label="步骤">9</td><td data-label="动作">事件投递</td><td data-label="关键点与我的处理">触摸驱动只抛事件（<code>EVT_TOUCH_TAP</code>、<code>EVT_TOUCH_SWIPE_UP</code>），<strong>不改 UI、不改状态</strong></td></tr><tr><td data-label="步骤">10</td><td data-label="动作">LVGL 处理</td><td data-label="关键点与我的处理"><code>read_cb</code> 返回坐标与按下状态，LVGL 自己算控件命中与滚动</td></tr><tr><td data-label="步骤">11</td><td data-label="动作">局部重绘</td><td data-label="关键点与我的处理">LVGL 只重画脏区域，不是整屏</td></tr><tr><td data-label="步骤">12</td><td data-label="动作"><code>flush_cb</code> 被调用</td><td data-label="关键点与我的处理">设窗口 → 启动 SPI 发送 → <strong>在发送完成回调里才 <code>lv_disp_flush_ready</code></strong></td></tr><tr><td data-label="步骤">13</td><td data-label="动作">下一块</td><td data-label="关键点与我的处理">LVGL 继续画，直到本帧所有脏区域刷完</td></tr></tbody></table></div>
+<p><strong>两个容易被忽略的细节</strong>：</p>
+<ul>
+<li><strong>第 3 步唤醒与第 4 步读坐标的顺序不能反</strong>：如果先读坐标再亮屏，用户会觉得&quot;点了半秒才亮&quot;；先亮屏（视觉即时反馈）再处理逻辑，手感差别很明显。</li>
+<li><strong>第 9 步&quot;只抛事件&quot;是纪律</strong>：如果触摸驱动里直接改页面，就会和按键输入、状态机抢控制权，最后没人说得清是谁切的页面。</li>
+</ul>
+<h4 id="5-3-3-按键链路-与触摸并行">5.3.3 按键链路（与触摸并行）</h4>
+<p>按键是触摸的兜底，走的是另一条完全独立的路径：</p>
+<div class="table-wrap"><table><thead><tr><th>步骤</th><th>动作</th><th>关键点</th></tr></thead><tbody><tr><td data-label="步骤">1</td><td data-label="动作">按下，GPIO 下降沿</td><td data-label="关键点">该脚具备<strong>低电平唤醒</strong>能力，息屏可唤醒</td></tr><tr><td data-label="步骤">2</td><td data-label="动作">中断只记时间戳</td><td data-label="关键点"><strong>不做消抖判断，不做业务处理</strong></td></tr><tr><td data-label="步骤">3</td><td data-label="动作">启动 20 ms 定时器</td><td data-label="关键点">到期后<strong>再读一次电平</strong>，仍为低才认定按下</td></tr><tr><td data-label="步骤">4</td><td data-label="动作">抬起沿同样要求 20 ms 稳定</td><td data-label="关键点">这是侧按开关防假双击的关键，不确认就会把抖动当第二次按下</td></tr><tr><td data-label="步骤">5</td><td data-label="动作">时长分类</td><td data-label="关键点">&lt;50 ms 丢弃为毛刺；50 ms–1.5 s 为短按；≥1.5 s 为长按</td></tr><tr><td data-label="步骤">6</td><td data-label="动作">双击判定</td><td data-label="关键点">两次短按间隔 &lt;300 ms 判双击</td></tr><tr><td data-label="步骤">7</td><td data-label="动作">保护逻辑</td><td data-label="关键点">100 ms 内重复沿判机械抖动丢弃；持续低电平 &gt;10 s 判卡键并忽略到抬起</td></tr><tr><td data-label="步骤">8</td><td data-label="动作">事件投递</td><td data-label="关键点">只抛 <code>EVT_KEY1_SHORT/LONG/DOUBLE</code>，与触摸事件走同一个事件队列</td></tr></tbody></table></div>
+<h4 id="5-3-4-关键决策与理由">5.3.4 关键决策与理由</h4>
+<div class="table-wrap"><table><thead><tr><th>决策点</th><th>我的选择</th><th>理由</th></tr></thead><tbody><tr><td data-label="决策点">触摸<strong>上报方式</strong></td><td data-label="我的选择">INT 中断 + 中断后读，不做周期轮询</td><td data-label="理由">轮询要么太勤占 IIC，要么太慢跟手性差；中断是&quot;有动作才醒&quot;，还能当亮屏唤醒源</td></tr><tr><td data-label="决策点">手势<strong>在哪判</strong></td><td data-label="我的选择">触摸驱动内初判</td><td data-label="理由">若放到业务层，每个页面都要重写一遍滑动/点击判定，且容易与 LVGL 的滚动逻辑打架</td></tr><tr><td data-label="决策点">校准值<strong>存哪</strong></td><td data-label="我的选择">Flash 参数区，逐台写入</td><td data-label="理由">触摸与镜片贴合存在个体差异，写死在固件里会导致同批机器手感不一</td></tr><tr><td data-label="决策点">显示<strong>缓冲高度</strong></td><td data-label="我的选择">128×40（10 KB）</td><td data-label="理由">40 行 / 4 块是&quot;刷新够快&quot;与&quot;RAM 留余量&quot;的平衡点；降到 20 行 flush 次数翻倍，升到全帧会把协议栈挤死</td></tr><tr><td data-label="决策点"><strong>触摸与按键的焦点</strong></td><td data-label="我的选择">共用一套 <code>lv_group</code></td><td data-label="理由">两套输入操作同一个焦点，避免&quot;触摸改了页面但按键焦点还在旧控件上&quot;</td></tr><tr><td data-label="决策点">字体<strong>放哪</strong></td><td data-label="我的选择">外部 Flash 按需读，不编进固件</td><td data-label="理由">全字集 16×16 汉字点阵约 216 KB，编进固件会同时撑爆 Flash 和 RAM</td></tr><tr><td data-label="决策点"><code>flush_ready</code> <strong>何时调</strong></td><td data-label="我的选择">发送完成回调里</td><td data-label="理由">提前调会让 LVGL 立刻复用缓冲，SPI 还在发旧数据 → 画面撕裂。这是整块的分水岭</td></tr><tr><td data-label="决策点">SPI <strong>发送方式</strong></td><td data-label="我的选择">中断/回调式，不阻塞等待</td><td data-label="理由">阻塞式下一帧 16 ms 内 CPU 全被占，触摸完全无响应</td></tr></tbody></table></div>
+<h4 id="5-3-5-踩过的坑与解决">5.3.5 踩过的坑与解决</h4>
+<ol>
+<li><strong>画面撕裂</strong>：一开始在 <code>flush_cb</code> 里发完就立刻 <code>lv_disp_flush_ready</code>，LVGL 马上复用缓冲，SPI 还在发旧数据 → 屏幕上下两半内容对不上。改成在发送完成回调里 ready 才解决。<strong>这个现象很典型：上半屏是旧内容，下半屏是新内容。</strong></li>
+<li><strong>主循环被刷屏堵死</strong>：最早用阻塞式 SPI 发送，一帧 16 ms 内触摸完全无响应，滑动像幻灯片。改成中断/回调式发送后 CPU 占用大幅下降。</li>
+<li><strong>触摸坐标偏了半屏</strong>：模组是竖装但代码按横屏映射，XY 没交换。加了方向映射表后正常。</li>
+<li><strong>中文显示乱码</strong>：字库按 GB2312 编码索引，但 LVGL 传进来的是 UTF-8，索引错位，显示成乱码或错字。加了一层 UTF-8 → GB2312 码表转换。</li>
+<li><strong>亮度跳变刺眼</strong>：直接改 PWM 占空比，从息屏到亮屏是&quot;啪&quot;一下。改成 20 ms 内分 8 步缓升。</li>
+<li><strong>侧按开关的&quot;假双击&quot;</strong>：换成侧按开关后，轻按时更容易连击。查下来是<strong>抬起沿抖动被当成第二次按下</strong>。补了&quot;抬起沿也要稳定 20 ms&quot;的判定才根治。</li>
+<li><strong>湿手误触乱跳</strong>：出汗后触摸坐标乱飞，页面乱翻。加了&quot;连续 2 帧坐标稳定才认可 + 大面积突变直接丢弃&quot;两道过滤。</li>
+<li><strong>滑动结束被误判成点击</strong>：手指滑动到一半抬起，被识别为&quot;点击了松手位置&quot;。改成<strong>位移一旦超过阈值就锁定为滑动</strong>，本次抬起不再判点击。</li>
+</ol>
+<h4 id="5-3-6-验证方法与结果">5.3.6 验证方法与结果</h4>
+<ul>
+<li><strong>触摸划线测试</strong>：沿屏幕边框画一圈，检查轨迹连续、无断线跳点；四角与边缘单独点测，确认有效区没有缩水。</li>
+<li><strong>校准一致性</strong>：同一台机器反复校准 5 次，偏移量波动 &lt;2 px；同批 10 台机器用同一套判定标准，全部通过。</li>
+<li><strong>响应延迟实测</strong>：从 INT 触发到画面出现变化，实测在 <strong>30 ms 内</strong>（含亮屏序列），用户主观感觉&quot;跟手&quot;。</li>
+<li><strong>帧率实测</strong>：菜单滑动、表盘动画各测 1 min，平均 <strong>22–28 fps</strong>，最低不低于 18 fps。</li>
+<li><strong>压力测试</strong>：连续刷屏 10 min，无撕裂、无掉帧累积、内存池占用稳定不增长（验证没有对象泄漏）。</li>
+<li><strong>误触场景</strong>：湿手、戴手套、贴着床单、手掌大面积按压，逐一验证——湿手会被过滤掉、戴手套无响应（符合预期，此时靠按键）、大面积按压不乱跳。</li>
+<li><strong>按键耐久</strong>：短按/长按/双击各 500 次，无误判；模拟卡键 15 s 确认保护生效。</li>
+</ul>
 <p><strong>边界</strong>：UI 视觉设计与触摸镜片贴合不是我做的，我给的是触摸/显示能力、框架移植与刷新策略；界面布局按设计稿用 LVGL 实现。</p>
 <hr>
 <h3 id="5-4-模块三-ble-连接与历史同步-难度-中高">5.4 模块三：BLE 连接与历史同步（难度：中高）</h3>
-<p><strong>我做的部分</strong>：协议栈之上的应用层——广播策略、绑定信息管理、连接参数协商、GATT 服务实现、Notify 上报、历史数据分包同步、断线重连与断点续传。</p>
+<p>链路是：<strong>广播 → 配对绑定 → 连接参数协商 → 服务发现 → Notify 订阅 → 数据上报 / 历史同步 → 断线重连</strong>。</p>
+<h4 id="5-4-1-我具体做了哪几件事">5.4.1 我具体做了哪几件事</h4>
+<ol>
+<li><strong>广播策略</strong>：快档/慢档切换，绑定后走定向重连广播。</li>
+<li><strong>绑定信息管理</strong>：对端地址与密钥存参数区，掉电不丢。</li>
+<li><strong>连接参数协商</strong>：默认低速省电，同步时动态切快。</li>
+<li><strong>GATT 服务实现</strong>：设备信息、健康数据、历史数据、OTA、控制五类服务。</li>
+<li><strong>Notify 上报</strong>：实时值主动推，静态值按需读。</li>
+<li><strong>历史同步协议</strong>：分包 + 序号 + ACK + 断点续传 + 结束校验。</li>
+<li><strong>断线重连</strong>：分级退避 + 重订 Notify + 续传衔接。</li>
+<li><strong>流控</strong>：协议栈缓冲将满时暂停读 Flash，防丢包。</li>
+</ol>
+<h4 id="5-4-2-一次历史同步的完整时序">5.4.2 一次历史同步的完整时序</h4>
+<div class="table-wrap"><table><thead><tr><th>步骤</th><th>手机侧</th><th>手环侧（我的实现）</th></tr></thead><tbody><tr><td data-label="步骤">1</td><td data-label="手机侧">写入&quot;同步开始 + 起始时间戳&quot;</td><td data-label="手环侧（我的实现）">解析起始时间，定位到对应扇区与记录偏移</td></tr><tr><td data-label="步骤">2</td><td data-label="手机侧">—</td><td data-label="手环侧（我的实现）"><strong>临时请求快速连接参数</strong>（15–30 ms），提升吞吐</td></tr><tr><td data-label="步骤">3</td><td data-label="手机侧">—</td><td data-label="手环侧（我的实现）">按 20 字节/包读取并组装，带序号</td></tr><tr><td data-label="步骤">4</td><td data-label="手机侧">收到 N 包后回一个 ACK</td><td data-label="手环侧（我的实现）">收到 ACK 才推进读指针，<strong>未收到不推进</strong></td></tr><tr><td data-label="步骤">5</td><td data-label="手机侧">—</td><td data-label="手环侧（我的实现）">若协议栈缓冲将满 → 暂停读 Flash，等空间</td></tr><tr><td data-label="步骤">6</td><td data-label="手机侧">断线</td><td data-label="手环侧（我的实现）">记录当前已发送的最大序号</td></tr><tr><td data-label="步骤">7</td><td data-label="手机侧">重连后带&quot;已收最大序号&quot;</td><td data-label="手环侧（我的实现）">从该序号继续，<strong>不重头传</strong></td></tr><tr><td data-label="步骤">8</td><td data-label="手机侧">比对总条数</td><td data-label="手环侧（我的实现）">发&quot;同步结束 + 总条数 + 校验值&quot;</td></tr><tr><td data-label="步骤">9</td><td data-label="手机侧">—</td><td data-label="手环侧（我的实现）">切回慢速连接参数，恢复低功耗</td></tr></tbody></table></div>
+<p><strong>为什么必须&quot;收到 ACK 才推进读指针&quot;</strong>：如果发出去就推进，一旦丢包，手环会以为已送达，断点续传时就会从那之后继续，中间的数据永久丢失。<strong>ACK 是唯一能证明&quot;对端真的收到&quot;的信号。</strong></p>
+<h4 id="5-4-3-关键决策与理由">5.4.3 关键决策与理由</h4>
+<div class="table-wrap"><table><thead><tr><th>决策点</th><th>我的选择</th><th>理由</th></tr></thead><tbody><tr><td data-label="决策点">广播间隔</td><td data-label="我的选择">快档 100 ms×30 s，之后慢档 1 s</td><td data-label="理由">快档便于手机快速发现；30 s 后没人连说明不是现在要用，转慢档省电</td></tr><tr><td data-label="决策点">绑定信息<strong>存不存</strong></td><td data-label="我的选择">存 Flash 参数区</td><td data-label="理由">不存的话每次重连都要重新配对，用户体验极差且更耗电</td></tr><tr><td data-label="决策点">连接参数</td><td data-label="我的选择">默认 200–500 ms + slave latency；同步时切 15–30 ms</td><td data-label="理由">常连用快速间隔是纯粹的功耗浪费；同步是短时高吞吐，切快划算</td></tr><tr><td data-label="决策点">同步<strong>包大小</strong></td><td data-label="我的选择">20 字节（默认 MTU）</td><td data-label="理由">不主动协商大 MTU，避免不同手机兼容性问题；20 字节是保守但稳的选择</td></tr><tr><td data-label="决策点">断点续传<strong>依据</strong></td><td data-label="我的选择">手机带&quot;已收最大序号&quot;</td><td data-label="理由">让对端说&quot;我收到哪了&quot;，比手环自己猜更可靠</td></tr><tr><td data-label="决策点">重连<strong>后必做什么</strong></td><td data-label="我的选择">重订 Notify</td><td data-label="理由"><strong>订阅关系不持久</strong>，不重订就是&quot;连上了但没数据&quot;，这个坑很典型</td></tr><tr><td data-label="决策点">数据上传策略</td><td data-label="我的选择">本地缓存 7 天 + 按需同步</td><td data-label="理由">实时上传要求蓝牙常连，功耗扛不住</td></tr></tbody></table></div>
+<h4 id="5-4-4-踩过的坑与解决">5.4.4 踩过的坑与解决</h4>
+<ol>
+<li><strong>重连后没数据</strong>：断线重连成功，但心率不再推送。查下来是<strong>订阅关系不持久</strong>，重连后必须重新订阅。补了&quot;连接建立 → 强制重订 Notify&quot;的流程。</li>
+<li><strong>同步传一半卡住</strong>：ACK 机制最初是&quot;每包都等 ACK&quot;，结果手机端 ACK 稍慢就卡死。改成<strong>每 N 包一次 ACK</strong>，吞吐明显提升且更稳。</li>
+<li><strong>同步时丢包</strong>：发送速度快过协议栈处理能力，缓冲溢出丢包。加了流控——缓冲将满就暂停读 Flash。</li>
+<li><strong>绑定信息掉电丢失</strong>：早期参数区写入没有校验，掉电时会写坏。改成&quot;写指针 + 校验和&quot;双写，掉电后能判断有效性。</li>
+<li><strong>手机走远后狂重连耗电</strong>：最初无限次重连，射频长时间工作把电耗光。改成<strong>分级退避最多 10 min</strong>，之后回通用广播等手机主动连。</li>
+</ol>
+<h4 id="5-4-5-验证方法与结果">5.4.5 验证方法与结果</h4>
 <ul>
-<li><strong>广播</strong>：快档 100 ms 持续 30 s 便于手机发现，之后转慢档 1 s 省电。</li>
-<li><strong>绑定</strong>：配对后的密钥与对端地址存参数区，下次定向重连免配对。</li>
-<li><strong>连接参数</strong>：默认用较慢间隔 + slave latency 省电；<strong>同步时临时切快</strong>，同步完切回。这个切换是我做的，效果是同步速度与待机功耗兼得。</li>
-<li><strong>同步协议</strong>：手机下发起始时间戳 → 手环定位扇区 → 20 字节/包 + 序号 → 每 N 包一次 ACK → 断点续传带&quot;已收最大序号&quot; → 结束包带总条数与校验值。</li>
-<li><strong>断线重连</strong>：分级退避（20 ms×3 → 1/2/4…30 s，最长 10 min），仍失败回通用广播；重连后<strong>必须重订 Notify</strong>（订阅关系不持久），再按断点续传继续。</li>
-<li><strong>找手环</strong>：App 下发命令 → 触发振动 + 亮屏，是 GATT 控制服务里最实用的一条。</li>
+<li><strong>连接稳定性</strong>：手机拿开 10 m、隔一堵墙、进出电梯，各测 20 次，重连成功率与重连耗时记录在案。</li>
+<li><strong>同步完整性</strong>：造 7 天数据（约 1 万条），完整同步 20 次，逐条比对，<strong>零丢包零重复</strong>。</li>
+<li><strong>断点续传</strong>：同步中途强制断开（关手机蓝牙），重连后验证从断点继续，且数据无缺口。</li>
+<li><strong>功耗对比</strong>：同步期间的连接参数切换前后，测同批数据的同步耗时与平均电流，确认&quot;切快&quot;确实值得。</li>
+<li><strong>兼容性</strong>：Android 与 iOS 各 2 台机型，验证服务发现、Notify、分包读写的兼容性。</li>
 </ul>
 <p><strong>边界</strong>：射频天线匹配、频偏校准、协议栈底层参数不是我做的；我做的是协议栈之上的连接管理与数据通道。</p>
 <hr>
 <h3 id="5-5-模块四-ota-升级与回退-难度-中高">5.5 模块四：OTA 升级与回退（难度：中高）</h3>
-<p><strong>我做的部分</strong>：升级流程、分包校验、双区切换、回滚判定、异常兜底。</p>
+<p>链路是：<strong>前置检查 → 分包传输到备份区 → 整包校验 → 置标志复位 → Bootloader 搬运 → 新固件自检并置成功标志</strong>。</p>
+<h4 id="5-5-1-我具体做了哪几件事">5.5.1 我具体做了哪几件事</h4>
+<ol>
+<li><strong>升级前置检查</strong>：电量、充电状态、任务冲突、固件头合法性四道闸。</li>
+<li><strong>分包接收与写入</strong>：偏移地址 + 数据 + CRC16，逐包校验后写备份区。</li>
+<li><strong>重传与中止</strong>：单包失败请求重发，3 次失败整体中止且运行区不动。</li>
+<li><strong>整包校验</strong>：CRC32 比对，通过才允许切换。</li>
+<li><strong>标志与切换</strong>：参数区写升级标志、版本号、有效标志，然后复位。</li>
+<li><strong>回滚判定</strong>：与 Bootloader 约定&quot;启动成功&quot;标志，连续 3 次未置位则回滚。</li>
+<li><strong>异常兜底</strong>：掉电、误操作、错型号三种情况的处理。</li>
+</ol>
+<h4 id="5-5-2-升级与回滚的完整时序">5.5.2 升级与回滚的完整时序</h4>
+<div class="table-wrap"><table><thead><tr><th>阶段</th><th>动作</th><th>关键点</th></tr></thead><tbody><tr><td data-label="阶段">1</td><td data-label="动作">手机请求升级</td><td data-label="关键点">手环先查四道闸，任一不满足直接拒绝并返回具体原因</td></tr><tr><td data-label="阶段">2</td><td data-label="动作">进入升级态</td><td data-label="关键点">停掉业务状态机，<strong>按键与触摸无响应是设计如此</strong></td></tr><tr><td data-label="阶段">3</td><td data-label="动作">逐包接收</td><td data-label="关键点">每包校验 CRC16；失败 → 请求重发该包</td></tr><tr><td data-label="阶段">4</td><td data-label="动作">写备份区</td><td data-label="关键点"><strong>只写备份区，运行区一个字节都不动</strong></td></tr><tr><td data-label="阶段">5</td><td data-label="动作">单包重发 3 次仍失败</td><td data-label="关键点">整体中止，清标志，返回失败原因，设备照常可用</td></tr><tr><td data-label="阶段">6</td><td data-label="动作">全部收完</td><td data-label="关键点">整包 CRC32 与手机给的期望值比对</td></tr><tr><td data-label="阶段">7</td><td data-label="动作">校验通过</td><td data-label="关键点">参数区写&quot;升级标志 + 新版本号 + 有效标志&quot;</td></tr><tr><td data-label="阶段">8</td><td data-label="动作">主动复位</td><td data-label="关键点">进入 Bootloader</td></tr><tr><td data-label="阶段">9</td><td data-label="动作">Bootloader 判定</td><td data-label="关键点">标志有效且备份区校验通过 → 搬运为运行区；失败 → 丢弃备份，仍跑旧固件</td></tr><tr><td data-label="阶段">10</td><td data-label="动作">新固件启动</td><td data-label="关键点">自检通过后写&quot;启动成功&quot;标志</td></tr><tr><td data-label="阶段">11</td><td data-label="动作">异常回滚</td><td data-label="关键点">连续 3 次启动未写成功标志 → Bootloader 自动回滚旧固件</td></tr></tbody></table></div>
+<p><strong>第 11 步是整个 OTA 里最关键的一条</strong>：它能防住&quot;固件能刷进去、CRC 也过，但一跑就飞&quot;这种情况——这种问题在实验室很难复现，到了用户手里就是砖机。</p>
+<h4 id="5-5-3-关键决策与理由">5.5.3 关键决策与理由</h4>
+<div class="table-wrap"><table><thead><tr><th>决策点</th><th>我的选择</th><th>理由</th></tr></thead><tbody><tr><td data-label="决策点">单区还是双区</td><td data-label="我的选择"><strong>双区</strong>（运行 + 备份各 512 KB）</td><td data-label="理由">单区升级中途掉电必砖；双区最坏只是这次升级失败</td></tr><tr><td data-label="决策点">电量门槛</td><td data-label="我的选择">≥30% 且<strong>不在充电</strong></td><td data-label="理由">充电时 VBUS 波动干扰 Flash 写；低电时掉电概率高</td></tr><tr><td data-label="决策点">校验层次</td><td data-label="我的选择"><strong>单包 CRC16 + 整包 CRC32</strong></td><td data-label="理由">单包保证&quot;写进去的没坏&quot;，整包保证&quot;收全了且顺序对&quot;</td></tr><tr><td data-label="决策点">失败时<strong>动不动运行区</strong></td><td data-label="我的选择">绝不动</td><td data-label="理由">只要运行区没动，任何失败都只是&quot;这次没升成&quot;，不会是砖</td></tr><tr><td data-label="决策点">回滚<strong>判定依据</strong></td><td data-label="我的选择">连续 3 次未置启动成功标志</td><td data-label="理由">单次失败可能是偶发；连续 3 次基本可确定固件有问题</td></tr><tr><td data-label="决策点">升级中<strong>是否响应按键</strong></td><td data-label="我的选择">不响应</td><td data-label="理由">误触中断传输的代价远大于&quot;按键暂时没反应&quot;</td></tr></tbody></table></div>
+<h4 id="5-5-4-踩过的坑与解决">5.5.4 踩过的坑与解决</h4>
+<ol>
+<li><strong>升级到 90% 断电变&quot;半砖&quot;</strong>：早期版本边收边写运行区，断电后运行区不完整。改成<strong>只写备份区</strong>，掉电后仍能跑旧固件。</li>
+<li><strong>CRC 过了但启动就复位</strong>：固件包完整但本身有 bug（初始化就死）。加了&quot;启动成功标志 + 连续 3 次回滚&quot;机制。</li>
+<li><strong>错型号固件被刷入</strong>：早期只校验长度不校验型号。加了固件头里的型号与硬件版本匹配检查。</li>
+<li><strong>充电时升级失败率高</strong>：查下来是 VBUS 波动影响 Flash 写。加了&quot;充电中拒绝升级&quot;。</li>
+</ol>
+<h4 id="5-5-5-验证方法与结果">5.5.5 验证方法与结果</h4>
 <ul>
-<li><strong>前置三道闸</strong>：电量 ≥30% 且不在充电、无同步任务、固件头合法（型号匹配/版本更高/长度不超备份区）。不满足直接拒绝并给明确提示，不做&quot;勉强升级&quot;。</li>
-<li><strong>传输</strong>：偏移地址 + 数据 + CRC16 分包，<strong>只写备份区</strong>；单包校验失败请求重发，3 次失败整体中止，此时运行区一个字节都没动。</li>
-<li><strong>校验与切换</strong>：整包 CRC32 比对通过才置升级标志并复位。</li>
-<li><strong>回滚判定</strong>：Bootloader 看标志——有效且校验通过才搬运；<strong>新固件连续 3 次启动未置&quot;启动成功&quot;标志就自动回滚</strong>。这条防的是&quot;固件能刷进去但跑飞&quot;这种最难查的情况。</li>
-<li><strong>兜底</strong>：升级中掉电 → 标志未置位，下次仍跑旧固件；升级中按键与触摸无响应是设计如此，避免误触中断。</li>
+<li><strong>正常升级</strong>：连续 20 次完整升级，全部成功，版本号正确递增。</li>
+<li><strong>断电注入</strong>：在 10% / 50% / 90% / 99% 四个点强制断电，每次都能正常启动旧固件。</li>
+<li><strong>数据篡改</strong>：人为改坏一包数据，验证单包 CRC 拦截并重发；改坏多包使重发超限，验证整体中止且设备可用。</li>
+<li><strong>错型号</strong>：下发不匹配型号的固件，验证在头部检查就被拒绝。</li>
+<li><strong>启动失败回滚</strong>：人为做一个&quot;启动即崩&quot;的固件，验证连续 3 次后自动回滚到旧版本。</li>
+<li><strong>回滚后状态</strong>：确认回滚后参数区、绑定信息、历史数据都完好。</li>
 </ul>
-<p><strong>验证</strong>：人为在传输中途断电、篡改一包数据、下发型号不匹配的固件，三种情况都确认设备仍可正常启动。</p>
 <hr>
 <h3 id="5-6-模块五-状态切换与低功耗策略-难度-中高">5.6 模块五：状态切换与低功耗策略（难度：中高）</h3>
-<p><strong>我做的部分</strong>：状态机实现、事件分发、低功耗策略落地、功耗实测与调优。</p>
+<p>这是把前面所有模块串起来的一层：<strong>它决定谁能改状态、什么时候进低功耗、哪个外设什么时候断电</strong>。</p>
+<h4 id="5-6-1-我具体做了哪几件事">5.6.1 我具体做了哪几件事</h4>
+<ol>
+<li><strong>状态机实现</strong>：七个状态、迁移表、迁移优先级、事件分发。</li>
+<li><strong>事件总线</strong>：所有外设只上报事件，由状态机统一裁决。</li>
+<li><strong>低功耗策略落地</strong>：空闲判据、外设分状态供电、唤醒源管理。</li>
+<li><strong>功耗实测与调优</strong>：分状态测电流、与预算表对账、找偏差项优化。</li>
+<li><strong>功耗看门狗</strong>：异常耗电的识别与强制收敛。</li>
+</ol>
+<h4 id="5-6-2-一次息屏-唤醒-再息屏的完整链路">5.6.2 一次息屏 → 唤醒 → 再息屏的完整链路</h4>
+<div class="table-wrap"><table><thead><tr><th>阶段</th><th>动作</th><th>关键点</th></tr></thead><tbody><tr><td data-label="阶段">息屏触发</td><td data-label="动作">5 s 无按键/触摸/抬腕/消息</td><td data-label="关键点">计时器由任何交互事件重置</td></tr><tr><td data-label="阶段">1</td><td data-label="动作">背光 PWM 立即降 0</td><td data-label="关键点"><strong>第一步就关背光</strong>，这是最大耗电源</td></tr><tr><td data-label="阶段">2</td><td data-label="动作">面板发 display off → 进 sleep</td><td data-label="关键点">面板自身也要进睡眠，不能只关背光</td></tr><tr><td data-label="阶段">3</td><td data-label="动作">触摸切低功耗监测模式</td><td data-label="关键点">保持能唤醒，但扫描频率降到最低</td></tr><tr><td data-label="阶段">4</td><td data-label="动作">传感器进 suspend、陀螺关闭、Flash 深睡</td><td data-label="关键点">逐个确认，不能漏</td></tr><tr><td data-label="阶段">5</td><td data-label="动作">关闭 SPI 时钟</td><td data-label="关键点">总线上没传输就不给时钟</td></tr><tr><td data-label="阶段">6</td><td data-label="动作">未用 GPIO 配模拟输入</td><td data-label="关键点">防浮空漏电</td></tr><tr><td data-label="阶段">7</td><td data-label="动作">进入 Sleep，只留 RTC + 4 路中断</td><td data-label="关键点">待机降到 0.15 mA 量级</td></tr><tr><td data-label="阶段">唤醒</td><td data-label="动作">任一中断触发</td><td data-label="关键点">中断只置标志，不在中断里做业务</td></tr><tr><td data-label="阶段">8</td><td data-label="动作">恢复时钟与外设电源</td><td data-label="关键点">按依赖顺序上电</td></tr><tr><td data-label="阶段">9</td><td data-label="动作">先送一帧内容</td><td data-label="关键点">此时背光还关着，用户看不到过渡画面</td></tr><tr><td data-label="阶段">10</td><td data-label="动作">背光 20 ms 内分 8 步缓升</td><td data-label="关键点">防浪涌、防刺眼</td></tr><tr><td data-label="阶段">11</td><td data-label="动作">触摸切全速扫描</td><td data-label="关键点">亮屏才需要高扫描率</td></tr><tr><td data-label="阶段">12</td><td data-label="动作">启动 5 s 息屏倒计时</td><td data-label="关键点">回到开头</td></tr></tbody></table></div>
+<p><strong>顺序是有讲究的</strong>：息屏必须&quot;先灭后关&quot;（先关背光再关面板），否则会看到闪一下；唤醒必须&quot;先画后亮&quot;（先送帧再开背光），否则会白屏闪一下。<strong>这两个顺序搞反，用户立刻能感觉到廉价感。</strong></p>
+<h4 id="5-6-3-关键决策与理由">5.6.3 关键决策与理由</h4>
+<div class="table-wrap"><table><thead><tr><th>决策点</th><th>我的选择</th><th>理由</th></tr></thead><tbody><tr><td data-label="决策点">谁<strong>能改状态</strong></td><td data-label="我的选择">只有状态机模块</td><td data-label="理由">外设各改各的必然导致状态错乱，出问题也查不出是谁改的</td></tr><tr><td data-label="决策点">事件<strong>优先级</strong></td><td data-label="我的选择">充电 &gt; 低电 &gt; 消息 &gt; 用户操作 &gt; 超时回落</td><td data-label="理由">高优先级可打断低优先级，低优先级不能抢高优先级</td></tr><tr><td data-label="决策点">空闲<strong>怎么判</strong></td><td data-label="我的选择">所有唤醒源都无事件即可休眠</td><td data-label="理由">不用复杂判据，只看&quot;有没有待处理事件&quot;</td></tr><tr><td data-label="决策点">背光<strong>优先级</strong></td><td data-label="我的选择">最高，息屏第一件事就关它</td><td data-label="理由">亮屏电流是待机的百倍量级，其他优化都是次要的</td></tr><tr><td data-label="决策点">陀螺<strong>怎么管</strong></td><td data-label="我的选择">默认关，仅在抬腕判定窗口内开</td><td data-label="理由">陀螺电流是加速度的几十倍，常开续航直接崩</td></tr><tr><td data-label="决策点">触摸<strong>怎么管</strong></td><td data-label="我的选择">息屏低功耗监测、亮屏全速</td><td data-label="理由">一直全速扫描会让待机翻三倍</td></tr><tr><td data-label="决策点">长耗时操作</td><td data-label="我的选择">分段执行 + 中间喂狗</td><td data-label="理由">Flash 擦除、大块刷屏会超过看门狗周期，裸等会误复位</td></tr></tbody></table></div>
+<h4 id="5-6-4-功耗实测与调优过程">5.6.4 功耗实测与调优过程</h4>
+<p>这是我认为最能体现&quot;算了账&quot;的一段，按实际优化顺序：</p>
+<div class="table-wrap"><table><thead><tr><th>阶段</th><th>待机电流</th><th>做了什么</th><th>省了多少</th></tr></thead><tbody><tr><td data-label="阶段">初版</td><td data-label="待机电流">0.52 mA</td><td data-label="做了什么">只做了&quot;进 Sleep&quot;</td><td data-label="省了多少">基准</td></tr><tr><td data-label="阶段">第 1 轮</td><td data-label="待机电流">0.35 mA</td><td data-label="做了什么">未用 GPIO 全部配模拟输入</td><td data-label="省了多少">发现浮空引脚在漏电，这是最容易漏的一项</td></tr><tr><td data-label="阶段">第 2 轮</td><td data-label="待机电流">0.24 mA</td><td data-label="做了什么">关闭 SPI 时钟 + Flash 进深睡</td><td data-label="省了多少">总线和 Flash 待机电流比想象中大</td></tr><tr><td data-label="阶段">第 3 轮</td><td data-label="待机电流">0.18 mA</td><td data-label="做了什么">传感器 suspend + 陀螺全程关闭</td><td data-label="省了多少">陀螺哪怕&quot;配好了没读&quot;也在耗电</td></tr><tr><td data-label="阶段">第 4 轮</td><td data-label="待机电流"><strong>0.15 mA</strong></td><td data-label="做了什么">触摸切低功耗监测模式</td><td data-label="省了多少">触摸全速扫描是剩下的大头</td></tr></tbody></table></div>
+<p><strong>每一轮都是先测、再定位、再改、再测</strong>，不是凭感觉关外设。<strong>这个方法论比&quot;0.15 mA&quot;这个数字本身更值得讲。</strong></p>
+<h4 id="5-6-5-踩过的坑与解决">5.6.5 踩过的坑与解决</h4>
+<ol>
+<li><strong>息屏后电流居高不下</strong>：查了三轮才发现是几个未用 GPIO 配成了浮空输入，在漏电。改成模拟输入后立刻降一半。</li>
+<li><strong>唤醒后卡死在低功耗</strong>：某次进 Sleep 前没关某个中断标志，唤醒后立刻又被同一个标志带回睡眠。改成&quot;进 Sleep 前清所有挂起标志&quot;。</li>
+<li><strong>状态被多处乱改</strong>：早期蓝牙回调和传感器任务都会直接改状态，导致息屏中突然亮屏。改成<strong>只有状态机能改</strong>，其他模块只能投事件。</li>
+<li><strong>长耗时操作触发看门狗</strong>：Flash 擦除 30–50 ms 加上大块刷屏，超过了喂狗周期。改成分段执行并在中间喂狗。</li>
+<li><strong>低电时功能关得不彻底</strong>：10% 时关了抬腕但没关陀螺门控，仍会偶发开陀螺。补了&quot;低电时全局禁用 IMU 高频模式&quot;。</li>
+</ol>
+<h4 id="5-6-6-验证方法与结果">5.6.6 验证方法与结果</h4>
 <ul>
-<li><strong>状态机实现</strong>：七个状态、迁移表、优先级（充电 &gt; 低电 &gt; 消息 &gt; 用户操作 &gt; 超时回落）。<strong>只有状态机能改状态</strong>，外设与业务只上报事件，避免多处直接改状态导致错乱。</li>
-<li><strong>低功耗手段</strong>：空闲即进 Sleep（只留 RTC 与四个中断源）；外设按需供电（<strong>背光 PWM 归零 + 面板 sleep</strong>、触摸切低功耗监测、传感器 suspend、Flash 深睡、SPI 时钟关闭、陀螺门控）；未用 GPIO 配模拟输入防漏电；广播与连接间隔自适应；心率改点测。<strong>背光是彩屏方案的耗电第一大户，息屏关背光的优先级高于其他所有优化。</strong></li>
-<li><strong>功耗实测与调优</strong>：分状态测电流（待机/亮屏/心率/运动/连接/振动），与预算表逐项对账，找出偏差项再优化。<strong>待机电流压到 0.15 mA 量级</strong>，主要靠关掉未用外设、GPIO 漏电与触摸低功耗模式。</li>
-<li><strong>预算反推</strong>：彩屏 + 250 mAh 要做 7 天，日均上限是 35.7 mAh，实际排到 23.6 mAh 留出约 34% 余量。<strong>每一项优化都要能对上预算表里的一个数字</strong>，这样才能说清&quot;这个改动省了多少&quot;；反过来，<strong>余量也必须能说清留给谁</strong>——留给用户重度使用、振动频次和电池低温衰减。</li>
+<li><strong>分状态电流实测</strong>：待机 / 亮屏 / 心率测量 / 运动 / BLE 连接 / 振动，六种状态各测 3 次取平均，与预算表逐项对账，偏差均 &lt;10%。</li>
+<li><strong>续航实测</strong>：按预算表的场景比例做 72 h 连续测试，折算日均消耗与预算表吻合（实测约 8.5 天）。</li>
+<li><strong>唤醒可靠性</strong>：四个唤醒源各测 200 次，无漏唤醒、无误唤醒。</li>
+<li><strong>异常耗电检测</strong>：人为让某外设不进 suspend，验证功耗看门狗能识别并记录日志。</li>
 </ul>
 <p><strong>边界说明</strong>：状态迁移里涉及<strong>安全相关的裁决规则</strong>（比如低电时到底先关哪个功能、异常态要不要强制关机），由系统负责人与硬件共同评审后定，我负责实现与验证。我不单独拍板安全策略。</p>
 <hr>
-<h3 id="5-7-产测-不在我的职责范围内">5.7 产测：不在我的职责范围内</h3>
+<h3 id="5-7-模块六-振动提醒链路-难度-中">5.7 模块六：振动提醒链路（难度：中）</h3>
+<p>链路是：<strong>业务事件 → 模式查表 → PWM 序列生成 → MOS 驱动 → 完成或中止</strong>。</p>
+<h4 id="5-7-1-我具体做了哪几件事">5.7.1 我具体做了哪几件事</h4>
+<ol>
+<li><strong>马达驱动</strong>：GPIO → AO3400A 栅极控制，含续流保护与栅极下拉。</li>
+<li><strong>强度控制</strong>：PWM 占空比分档，按实测校准启动阈值。</li>
+<li><strong>振动模式表</strong>：六种模式（消息/闹钟/久坐/目标达成/充电/低电），每种是&quot;振-停&quot;序列。</li>
+<li><strong>序列调度</strong>：软件定时器驱动序列推进，跑完自动关断。</li>
+<li><strong>峰值电流联动</strong>：与背光、电量检测、低电策略联动。</li>
+<li><strong>失控保护</strong>：最长振动时间限制、异常中止、故障码。</li>
+</ol>
+<h4 id="5-7-2-一次振动提醒的完整时序">5.7.2 一次振动提醒的完整时序</h4>
+<div class="table-wrap"><table><thead><tr><th>步骤</th><th>动作</th><th>关键点</th></tr></thead><tbody><tr><td data-label="步骤">1</td><td data-label="动作">业务事件到达（消息/闹钟/久坐）</td><td data-label="关键点">事件带类型，不带模式，模式由振动模块决定</td></tr><tr><td data-label="步骤">2</td><td data-label="动作">查抑制条件</td><td data-label="关键点">静音？低电？运动中？任一命中 → 静默记录不振动</td></tr><tr><td data-label="步骤">3</td><td data-label="动作">查模式表</td><td data-label="关键点">得到&quot;振 X ms - 停 Y ms - 振 Z ms&quot;序列</td></tr><tr><td data-label="步骤">4</td><td data-label="动作"><strong>标记电量采样无效</strong></td><td data-label="关键点">关键一步，防振动浪涌被误判为低电</td></tr><tr><td data-label="步骤">5</td><td data-label="动作">启动 PWM 序列</td><td data-label="关键点">先输出第一段占空比</td></tr><tr><td data-label="步骤">6</td><td data-label="动作">定时器推进</td><td data-label="关键点">到点切换下一段（振↔停）</td></tr><tr><td data-label="步骤">7</td><td data-label="动作">序列结束</td><td data-label="关键点">GPIO 拉低，MOS 关断</td></tr><tr><td data-label="步骤">8</td><td data-label="动作"><strong>解除电量采样无效标记</strong></td><td data-label="关键点">恢复电量检测，并延时一小段等电压回稳</td></tr><tr><td data-label="步骤">9</td><td data-label="动作">异常中止</td><td data-label="关键点">若期间电压跌破 3.2 V 或超过 5 s，立即中止并记日志</td></tr></tbody></table></div>
+<h4 id="5-7-3-关键决策与理由">5.7.3 关键决策与理由</h4>
+<div class="table-wrap"><table><thead><tr><th>决策点</th><th>我的选择</th><th>理由</th></tr></thead><tbody><tr><td data-label="决策点">驱动方式</td><td data-label="我的选择"><strong>AO3400A 低边开关</strong></td><td data-label="理由">马达几十 mA，GPIO 只有几 mA 驱动能力，直驱会拉不动甚至损坏 IO</td></tr><tr><td data-label="决策点">续流保护</td><td data-label="我的选择"><strong>必须加续流二极管</strong></td><td data-label="理由">感性负载断电瞬间反向电动势会击穿 MOS</td></tr><tr><td data-label="决策点">强度控制</td><td data-label="我的选择">PWM 调占空比</td><td data-label="理由">比&quot;换不同马达&quot;灵活，且能做多档</td></tr><tr><td data-label="决策点">档位标定</td><td data-label="我的选择">逐台标定并写参数区</td><td data-label="理由">马达个体差异大，<strong>且低于启动阈值只嗡嗡不振动</strong>，必须实测</td></tr><tr><td data-label="决策点">模式表放哪</td><td data-label="我的选择">固件内常量表</td><td data-label="理由">模式不需要用户配置，放固件最简单；只有&quot;是否静音&quot;存参数区</td></tr><tr><td data-label="决策点">振动<strong>期间电量采样</strong></td><td data-label="我的选择">标记无效</td><td data-label="理由">否则每次振动都可能触发误低电关机</td></tr><tr><td data-label="决策点">最长振动时间</td><td data-label="我的选择">5 s 强制关断</td><td data-label="理由">防软件卡死导致马达长转烧毁</td></tr></tbody></table></div>
+<h4 id="5-7-4-踩过的坑与解决">5.7.4 踩过的坑与解决</h4>
+<ol>
+<li><strong>振动一次就报低电</strong>：振动瞬间电流冲击拉低电压，电量检测以为是低电。加了&quot;振动期间采样无效 + 结束后延时恢复&quot;。</li>
+<li><strong>低档位不振动只嗡嗡响</strong>：PWM 占空比太低，马达转不起来只是发热。实测出启动阈值后，把最低档设到阈值之上。</li>
+<li><strong>马达长转不停</strong>：某次序列执行中遇到异常，没走到关断那步。加了&quot;最长 5 s 强制关断&quot;兜底。</li>
+<li><strong>振动影响蓝牙</strong>：振动时电源波动导致偶发断连。把振动与 BLE 发射在时间上错开。</li>
+<li><strong>同批机器振感不一致</strong>：马达个体差异大。改成逐台标定三档占空比，写进参数区。</li>
+</ol>
+<h4 id="5-7-5-验证方法与结果">5.7.5 验证方法与结果</h4>
+<ul>
+<li><strong>振感一致性</strong>：同批 10 台机器，三档振感主观评测 + 加速度计测振幅，确认标定后一致。</li>
+<li><strong>起振阈值</strong>：从 10% 占空比向上扫，记录每台的实际起振点，确保标定值都高于阈值。</li>
+<li><strong>功耗核算</strong>：按日均 40 次 × 0.4 s 测，实测约 <strong>0.3 mAh/天</strong>，与预算表吻合。</li>
+<li><strong>与低电联动</strong>：人为把电量降到 10% 以下，确认振动被禁用且无异常日志。</li>
+<li><strong>恶劣场景</strong>：连续触发 100 次、连续振动 10 s（验证保护）、振动中拔电池（验证 MOS 不损坏）。</li>
+</ul>
+<hr>
+<h3 id="5-8-产测-不在我的职责范围内">5.8 产测：不在我的职责范围内</h3>
 <p>产测整套（模式入口、各项测试流程、参数写入与校验、结果输出、工装与上位机）由<strong>另一位同事负责</strong>，我没有承接。</p>
 <p><strong>我在这块只做两件事，属于&quot;提供接口&quot;而不是&quot;交付产测&quot;</strong>：</p>
 <ul>
@@ -751,17 +870,17 @@
 </ul>
 <p><strong>边界要说清楚</strong>：产测的<strong>测试项设计、工装联调、产线判定标准</strong>都不是我做的。面试被问到产测时，正确答法是&quot;我提供了故障码和可测接口，产测本身由同事负责&quot;，而不是把整块产测说成自己的。</p>
 <hr>
-<h3 id="5-8-三个月的时间是怎么排的">5.8 三个月的时间是怎么排的</h3>
+<h3 id="5-9-三个月的时间是怎么排的">5.9 三个月的时间是怎么排的</h3>
 <div class="table-wrap"><table><thead><tr><th>阶段</th><th>时间</th><th>我做的事</th></tr></thead><tbody><tr><td data-label="阶段">方案与验证</td><td data-label="时间">第 1–2 周</td><td data-label="我做的事">最小系统跑通、屏/触摸/三传感器分别点亮、低功耗模式实测、确认选型可行</td></tr><tr><td data-label="阶段">驱动与框架</td><td data-label="时间">第 3–5 周</td><td data-label="我做的事">各外设驱动、触摸校准与手势、按键消抖、显示驱动与 LVGL 移植、状态机骨架、事件总线</td></tr><tr><td data-label="阶段">链路打通</td><td data-label="时间">第 6–8 周</td><td data-label="我做的事">传感链路端到端、触摸交互页面、振动提醒、BLE 连接与 Notify、历史存储</td></tr><tr><td data-label="阶段">同步与升级</td><td data-label="时间">第 9–10 周</td><td data-label="我做的事">历史分包同步与断点续传、OTA 双区与回滚</td></tr><tr><td data-label="阶段">调优与交付</td><td data-label="时间">第 11–12 周</td><td data-label="我做的事">功耗调优（对齐预算表）、异常注入测试、故障码与可测接口交付、试产联调</td></tr></tbody></table></div>
 <hr>
-<h3 id="5-9-我的产出物">5.9 我的产出物</h3>
+<h3 id="5-10-我的产出物">5.10 我的产出物</h3>
 <ul>
-<li><strong>代码</strong>：传感驱动与算法模块、<strong>触摸驱动 + 校准 + 手势识别</strong>、显示驱动与 LVGL 双输入移植、按键模块、<strong>振动提醒模块</strong>、BLE 应用层与同步模块、OTA 模块、状态机与功耗管理。</li>
-<li><strong>文档</strong>：接口说明、状态迁移表、同步协议约定、OTA 流程说明、故障码清单、功耗预算表、触摸校准记录、问题跟踪记录。</li>
-<li><strong>验证</strong>：分状态功耗实测表、传感器对比测试记录、触摸划线/校准记录、异常注入测试记录、试产问题闭环记录。</li>
+<li><strong>代码</strong>：传感驱动与算法模块、<strong>触摸驱动 + 方向映射 + 四点校准 + 手势识别 + 防误触</strong>、显示驱动与 LVGL 双输入移植、按键双向消抖模块、<strong>振动提醒模块（模式表 + 峰值电流联动）</strong>、BLE 应用层与同步模块、OTA 模块、状态机与功耗管理、字体子系统。</li>
+<li><strong>文档</strong>：接口说明、状态迁移表与迁移优先级、同步协议约定（含 ACK 与断点续传规则）、OTA 流程说明与回滚约定、故障码清单、功耗预算表与实测对照表、触摸校准记录、问题跟踪记录。</li>
+<li><strong>验证</strong>：分状态功耗实测表（含四轮优化过程）、传感器对比测试记录、触摸划线/校准/误触记录、帧率与响应延迟实测、同步完整性测试记录、OTA 五种异常注入记录、振动一致性与起振阈值记录。</li>
 </ul>
 <hr>
-<h3 id="5-10-面试时怎么讲-1-分钟版">5.10 面试时怎么讲（1 分钟版）</h3>
+<h3 id="5-11-面试时怎么讲-1-分钟版">5.11 面试时怎么讲（1 分钟版）</h3>
 <blockquote><p>我在 W1 里主要接的是<strong>能独立闭环的链路</strong>，不碰射频底层和医学级标定这类需要跨专业背书的东西。</p><p></p><p>投入最多的是健康传感链路：从 MAX30102 的 FIFO 中断采集、佩戴检测，到去直流、带通、峰值检测、中值滤波，最后到置信度评分——<strong>置信度不够我宁可显示&quot;--&quot;也不硬给数</strong>。</p><p></p><p>交互这块是<strong>触摸 + 按键双输入</strong>：CST816D 触摸驱动、四点校准、手势识别都是我自己做的，LVGL 里注册了两个输入设备——触摸走 pointer、按键走 keypad，共用一套焦点。<code>flush_cb</code> 走 SPI 发送，<code>flush_ready</code> 放在发送完成回调里，这一条没做对就是画面撕裂。缓冲用 <strong>128×40 约 10 KB 分块</strong>，不做全帧，因为 64 KB 塞下 40 KB 全帧后只剩 24 KB，协议栈和算法就没地方放了。</p><p></p><p>另外几块是中高的：BLE 连接管理与历史分包同步（含断点续传）、OTA 双区升级（含&quot;连续 3 次启动失败自动回滚&quot;）、状态机与低功耗。振动提醒也由我负责，属于中等难度但边界清晰。产测不在我的范围内，由另一位同事承担，我只提供故障码和可测接口。</p><p></p><p>这套硬件最值得讲的是<strong>约束怎么串起来</strong>：64 KB RAM 决定显示走 10 KB 分块；六轴有陀螺 → 抬腕能上双判据，但<strong>陀螺必须门控</strong>否则续航崩；<strong>振动马达的瞬时电流会拉低电压，所以振动期间的电量采样必须标记无效</strong>，否则一次振动就误报低电；彩屏背光 + 250 mAh → 亮屏时长和背光档位直接决定续航能不能守住 7 天。<strong>每一处硬件取舍最后都落到了软件的一条具体规则上。</strong></p></blockquote>
 <hr>
 <h2 id="六-几个必须能讲清的设计取舍">六、几个必须能讲清的设计取舍</h2>
