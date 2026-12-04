@@ -719,6 +719,71 @@ body {
   .article-layout.toc-collapsed .toc-rail { display: none; }
 }
 
+/* ---------------- Mermaid 矢量框图 ---------------- */
+.mermaid-wrap {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fdfdfc;
+  padding: 18px 16px;
+  margin: 22px 0;
+  /* 图可能比正文宽，允许横向滚动而不撑破布局 */
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+
+.mermaid-wrap::-webkit-scrollbar { height: 6px; }
+.mermaid-wrap::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 3px; }
+
+/* 渲染前不显示原始源码，避免闪烁 */
+pre.mermaid {
+  margin: 0;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  text-align: center;
+  font-size: 0;
+  color: transparent;
+  min-height: 40px;
+}
+
+/* 渲染后的 SVG */
+pre.mermaid[data-processed="true"] {
+  font-size: inherit;
+  color: inherit;
+  min-height: 0;
+}
+
+.mermaid-wrap svg {
+  display: block;
+  margin: 0 auto;
+  max-width: 100%;
+  height: auto;
+}
+
+/* 节点文字不换行挤压 */
+.mermaid-wrap .nodeLabel,
+.mermaid-wrap .edgeLabel {
+  line-height: 1.45;
+}
+
+.mermaid-wrap .edgeLabel {
+  background: #fff;
+  padding: 1px 4px;
+  border-radius: 3px;
+}
+
+/* 渲染失败时的降级显示 */
+.mermaid-wrap.mermaid-failed {
+  border-color: #ffccc7;
+  background: #fff2f0;
+}
+
+@media (max-width: 720px) {
+  .mermaid-wrap { padding: 12px 8px; }
+  .mermaid-wrap svg { min-width: 560px; }  /* 小屏保底可读宽度，靠横向滚动 */
+}
+
 /* ---------------- 状态迁移图（mermaid 文字版） ---------------- */
 .flowmap {
   border: 1px solid var(--border);

@@ -114,26 +114,98 @@
 <hr>
 <h2 id="一-硬件清单">一、硬件清单</h2>
 <h3 id="1-1-整机框图-信号走向">1.1 整机框图（信号走向）</h3>
-<pre><code>        ┌─────────────── 250 mAh 锂电 ───────────────┐
-        │                    │                       │
-   [充电触点] → [充电管理IC] → [LDO 3.3V] → 全部负载
-        │                    │
-        └── VBUS/USB_DET ────┴── ADC 分压（电量检测）
-                                 │
-   ┌─────────────────────────────┴──────────────────────────────┐
-   │            CH32V208（沁恒 RISC-V + BLE，64 KB SRAM，单主控）    │
-   │  SPI  ── TFT-LCD 彩屏 ST7735S / ST7789（CS/DC/RST，4 线 SPI）  │
-   │  PWM  ── 背光调光（背光 LED / 恒流驱动）                      │
-   │  SPI  ── 2 MB SPI Flash W25Q16DV（字库资源 + 历史 + OTA 备份） │
-   │  IIC  ── MAX30102（INT 中断）                                 │
-   │  IIC  ── QMI8658A 六轴 IMU（加速度 + 陀螺，INT 中断）          │
-   │  IIC  ── CST816S/D 电容触摸（INT 中断，触摸唤醒）              │
-   │  ADC  ── NTC 分压 / 电池分压                                   │
-   │  GPIO ── KEY1 / KEY2（侧按贴片轻触开关，下降沿中断唤醒）        │
-   │  GPIO ── AO3400A 栅极 → 0827 振动马达（PWM 调强度）            │
-   │  时钟 ── 扬兴 YST310S 32.768 kHz（RTC）+ 主晶振                │
-   │  射频 ── 2.4 G 天线（BLE）                                     │
-   └──────────────────────────────────────────────────────────────┘</code></pre>
+<p>整机分三张图看：<strong>电源怎么来</strong>、<strong>主控挂了哪些器件</strong>、<strong>谁能打断主控</strong>。</p>
+<h4 id="图-1-1-电源与充电链路">图 1-1　电源与充电链路</h4>
+<div class="mermaid-wrap"><pre class="mermaid">flowchart LR
+    CHG[&quot;充电触点&quot;] --&gt; IC[&quot;充电管理 IC&lt;br/&gt;CHRG / STDBY 状态脚&quot;]
+    BAT[&quot;250 mAh&lt;br/&gt;锂聚合物电池&quot;] &lt;--&gt; IC
+    IC --&gt; LDO[&quot;LDO 3.3V&quot;]
+    LDO --&gt; LOAD[&quot;全部负载&lt;br/&gt;MCU / 屏 / 传感器 / 马达&quot;]
+    IC --&gt; VBUS[&quot;VBUS / USB_DET&quot;]
+    VBUS --&gt; DIV[&quot;ADC 分压&lt;br/&gt;电量检测&quot;]
+    DIV --&gt; MCUADC[&quot;CH32V208&lt;br/&gt;ADC 通道&quot;]
+
+    classDef pwr fill:#fff7e6,stroke:#d48806,stroke-width:1.5px,color:#874d00
+    classDef load fill:#f6ffed,stroke:#389e0d,stroke-width:1.5px,color:#135200
+    classDef mcu fill:#e6f4ff,stroke:#0958d9,stroke-width:2px,color:#002c8c
+    class CHG,BAT,IC,LDO,VBUS,DIV pwr
+    class LOAD load
+    class MCUADC mcu</pre></div>
+<p><strong>要点</strong>：充电 IC 是电源枢纽——电池、充电触点、LDO、VBUS 检测都挂在它上面。<strong>电量检测走&quot;VBUS 分压 → ADC&quot;，不是直接读电池</strong>，这样双击确认可以防状态脚抖动误判。</p>
+<h4 id="图-1-2-主控与总线拓扑">图 1-2　主控与总线拓扑</h4>
+<div class="mermaid-wrap"><pre class="mermaid">flowchart TB
+    MCU[&quot;CH32V208&lt;br/&gt;沁恒 RISC-V + BLE 5.3&lt;br/&gt;64 KB SRAM / 480 KB Flash&quot;]
+
+    subgraph SPI[&quot;SPI 总线 · 两器件共用 → 必须分时&quot;]
+        direction LR
+        LCD[&quot;ST7735S / ST7789&lt;br/&gt;TFT-LCD 彩屏&quot;]
+        FLH[&quot;W25Q16DV&lt;br/&gt;2 MB NOR Flash&lt;br/&gt;字库 + 历史 + OTA&quot;]
+    end
+
+    subgraph IIC[&quot;IIC 总线 · 三器件分时&quot;]
+        direction LR
+        HR[&quot;MAX30102&lt;br/&gt;心率 / 血氧&quot;]
+        IMU[&quot;QMI8658A&lt;br/&gt;六轴 IMU&quot;]
+        TCH[&quot;CST816S/D&lt;br/&gt;电容触摸&quot;]
+    end
+
+    subgraph MISC[&quot;ADC / GPIO / PWM&quot;]
+        direction LR
+        NTC[&quot;NTC 10K 3950&lt;br/&gt;+ 电池分压&quot;]
+        KEY[&quot;KEY1 / KEY2&lt;br/&gt;侧按轻触开关&quot;]
+        MOT[&quot;AO3400A → 0827&lt;br/&gt;振动马达&quot;]
+        BL[&quot;背光 LED&lt;br/&gt;PWM 调光&quot;]
+    end
+
+    subgraph CLK[&quot;时钟与射频&quot;]
+        direction LR
+        XTAL[&quot;扬兴 YST310S&lt;br/&gt;32.768 kHz RTC&quot;]
+        ANT[&quot;2.4G 天线&quot;]
+    end
+
+    MCU ==&gt;|SPI 主机| SPI
+    MCU ==&gt;|IIC 主机| IIC
+    MCU ==&gt;|ADC / GPIO / PWM| MISC
+    MCU &lt;--&gt;|RTC / 射频| CLK
+
+    classDef mcu fill:#e6f4ff,stroke:#0958d9,stroke-width:2.5px,color:#002c8c
+    classDef spi fill:#f6ffed,stroke:#389e0d,stroke-width:1.5px,color:#135200
+    classDef iic fill:#f9f0ff,stroke:#722ed1,stroke-width:1.5px,color:#391085
+    classDef misc fill:#fff0f6,stroke:#c41d7f,stroke-width:1.5px,color:#780650
+    classDef clk fill:#f0f5ff,stroke:#2f54eb,stroke-width:1.5px,color:#10239e
+    classDef grp fill:#fafafa,stroke:#d9d9d9,stroke-width:1px,color:#595959,font-weight:600
+    class MCU mcu
+    class LCD,FLH,SPI spi
+    class HR,IMU,TCH,IIC iic
+    class NTC,KEY,MOT,BL,MISC misc
+    class XTAL,ANT,CLK clk</pre></div>
+<p><strong>要点</strong>：<strong>SPI 上挂两个器件是这套硬件最别扭的地方</strong>——屏要刷、字库要读，只能分时；Flash 擦除 30–50 ms 期间刷屏会撕裂。IIC 上三个器件同样要分时，且触摸必须优先响应，否则手感迟钝。</p>
+<h4 id="图-1-3-中断与唤醒链路">图 1-3　中断与唤醒链路</h4>
+<div class="mermaid-wrap"><pre class="mermaid">flowchart LR
+    subgraph SRC[&quot;四个中断源（都能把 MCU 从睡眠叫醒）&quot;]
+        direction TB
+        K[&quot;KEY1 / KEY2&lt;br/&gt;下降沿 + 低电平&quot;]
+        T[&quot;CST816S/D&lt;br/&gt;触摸 INT&quot;]
+        I[&quot;QMI8658A&lt;br/&gt;Motion 中断&quot;]
+        H[&quot;MAX30102&lt;br/&gt;FIFO 水位&quot;]
+    end
+
+    SRC ==&gt;|置标志，不做耗时操作| IRQ[&quot;中断上下文&lt;br/&gt;只记时间戳&quot;]
+    IRQ ==&gt;|事件投递| SM[&quot;状态机&lt;br/&gt;唯一能改状态的地方&quot;]
+    SM --&gt; SLEEP[&quot;S1 息屏待机&lt;br/&gt;0.15 mA&quot;]
+    SM --&gt; WAKE[&quot;S2 亮屏交互&quot;]
+
+    RTC[&quot;扬兴 YST310S&lt;br/&gt;RTC 秒中断&quot;] -.-&gt;|定时唤醒| SM
+
+    classDef src fill:#f9f0ff,stroke:#722ed1,stroke-width:1.5px,color:#391085
+    classDef core fill:#e6f4ff,stroke:#0958d9,stroke-width:2px,color:#002c8c
+    classDef state fill:#fff7e6,stroke:#d48806,stroke-width:1.5px,color:#874d00
+    class K,T,I,H src
+    class IRQ,SM core
+    class SLEEP,WAKE,RTC state</pre></div>
+<p><strong>要点</strong>：这张图解释了为什么能做到 0.15 mA 待机——<strong>主控平时在睡，只有这四个中断源能把它叫醒</strong>。而中断里绝不做耗时操作（读传感器、刷屏都不行），只置标志，真正的处理交给主循环。<strong>实线是器件打断主控，虚线是定时器兜底</strong>。</p>
+<h4 id="三张图合起来看">三张图合起来看</h4>
+<div class="table-wrap"><table><thead><tr><th>图</th><th>回答什么问题</th><th>面试时的用法</th></tr></thead><tbody><tr><td data-label="图">图 1-1</td><td data-label="回答什么问题">电从哪来、怎么知道还剩多少</td><td data-label="面试时的用法">讲低电策略与充电检测时用</td></tr><tr><td data-label="图">图 1-2</td><td data-label="回答什么问题">主控挂了哪些器件、走什么总线</td><td data-label="面试时的用法">讲 SPI/IIC 分时冲突时用</td></tr><tr><td data-label="图">图 1-3</td><td data-label="回答什么问题">谁能打断主控、怎么做到低功耗</td><td data-label="面试时的用法">讲事件驱动与待机电流时用</td></tr></tbody></table></div>
 <blockquote><p><strong>这套硬件的三个关键约束</strong>（面试讲这层联动比讲单个器件更有价值）：</p><p>1. <strong>RAM 决定渲染策略</strong>：CH32V208 有 <strong>64 KB</strong> SRAM，但整帧 128×160×2 = 40 KB 塞进去后只剩 24 KB 给协议栈与算法，反而更紧。所以显示走 <strong>10 KB 分块</strong>，不做全帧缓冲。</p><p>2. <strong>SPI 是单总线</strong>：彩屏与 Flash 只能挂同一条 SPI，两者<strong>必须分时</strong>——Flash 擦写期间刷屏会卡顿。</p><p>3. <strong>250 mAh 撞上彩屏背光 + 振动</strong>：TFT 是背光常亮型，亮屏就是&quot;开灯&quot;；振动马达瞬时电流与背光、射频叠加会拉低电压。所以<strong>背光管理与峰值电流管理不是优化项，而是能不能续航达标的前提</strong>。</p></blockquote>
 <h3 id="1-2-物料清单">1.2 物料清单</h3>
 <div class="table-wrap"><table><thead><tr><th>#</th><th>模块</th><th>型号 / 规格</th><th>接口</th><th>关键信号与引脚角色</th><th>在系统里的作用</th><th>软件关注点</th></tr></thead><tbody><tr><td data-label="#">1</td><td data-label="模块">主控</td><td data-label="型号 / 规格"><strong>沁恒 CH32V208</strong>（青稞 RISC-V，<strong>64 KB SRAM</strong> / 480 KB Flash，内置 BLE 5.3）</td><td data-label="接口">—</td><td data-label="关键信号与引脚角色">单芯片完成 MCU + 射频</td><td data-label="在系统里的作用">跑全部业务、协议栈、显示与存储</td><td data-label="软件关注点">低功耗模式切换、<strong>待机电流必须实测</strong>、RAM 预算</td></tr><tr><td data-label="#">2</td><td data-label="模块">显示屏</td><td data-label="型号 / 规格"><strong>ST7735S / ST7789 驱动 TFT-LCD 彩屏</strong>（ST7735S 常见 128×160；ST7789 常见 135×240 或 240×240，<strong>按实际模组定</strong>）</td><td data-label="接口"><strong>4 线 SPI</strong>（SCLK/MOSI/CS/DC + RST）</td><td data-label="关键信号与引脚角色">DC 区分命令/数据；CS 片选；RST 硬件复位</td><td data-label="在系统里的作用">表盘、菜单、消息、充电与升级界面</td><td data-label="软件关注点"><strong>分块渲染</strong>、窗口寻址、分辨率变化要重算带宽与缓冲、坏点检测</td></tr><tr><td data-label="#">3</td><td data-label="模块">屏幕触摸</td><td data-label="型号 / 规格"><strong>CST816S / CST816D</strong>（海栎创电容触摸控制器，单点 + 手势）</td><td data-label="接口"><strong>IIC</strong>（地址 0x15），<strong>INT 引脚</strong> 接 GPIO 中断</td><td data-label="关键信号与引脚角色">INT 在触摸时触发，<strong>可作为亮屏唤醒源</strong></td><td data-label="在系统里的作用">点击、上下左右滑动、长按</td><td data-label="软件关注点">触摸坐标读取与校准、手势识别、低功耗自动休眠、沾水防误触</td></tr><tr><td data-label="#">4</td><td data-label="模块">背光</td><td data-label="型号 / 规格">背光 LED + 限流/恒流回路（模组自带或板上驱动）</td><td data-label="接口"><strong>PWM 调光</strong></td><td data-label="关键信号与引脚角色">PWM 占空比决定亮度</td><td data-label="在系统里的作用">给 TFT 背光供电，决定亮屏功耗</td><td data-label="软件关注点">PWM 频率避开可见闪烁、软启动防浪涌、档位表、息屏彻底关断</td></tr><tr><td data-label="#">5</td><td data-label="模块">按键</td><td data-label="型号 / 规格"><strong>2 个 PTS847MM160SMTR2 侧按贴片轻触开关</strong>（LFS）</td><td data-label="接口"><strong>GPIO</strong>，上拉，按下拉低</td><td data-label="关键信号与引脚角色"><strong>侧按</strong>结构，贴片安装</td><td data-label="在系统里的作用">翻页、确认/返回、长按开关机、触摸失效时的备份操作</td><td data-label="软件关注点">贴片轻触开关抖动更小但更&quot;脆&quot;，消抖窗口要更严；防连击与卡键</td></tr><tr><td data-label="#">6</td><td data-label="模块">心率/血氧</td><td data-label="型号 / 规格"><strong>MAX30102</strong>（红光 660 nm + 红外 880 nm，18 bit ADC，内置 FIFO）</td><td data-label="接口"><strong>IIC</strong>（地址 0x57），<strong>INT 引脚</strong> 接 GPIO 中断</td><td data-label="关键信号与引脚角色">INT 为低表示 FIFO 达到阈值</td><td data-label="在系统里的作用">PPG 原始波形采集，算心率与 SpO₂</td><td data-label="软件关注点">FIFO 水位中断、LED 电流、采样率、佩戴检测、运动伪影</td></tr><tr><td data-label="#">7</td><td data-label="模块">六轴 IMU</td><td data-label="型号 / 规格"><strong>QMI8658A</strong>（QST，三轴加速度 + 三轴陀螺）</td><td data-label="接口"><strong>IIC</strong>，<strong>INT 引脚</strong> 接 GPIO 中断</td><td data-label="关键信号与引脚角色">INT 可配 Data-Ready / Motion / Wake-up</td><td data-label="在系统里的作用"><strong>计步、抬腕亮屏、静止判定、姿态判定</strong></td><td data-label="软件关注点"><strong>陀螺默认必须关闭</strong>，仅在运动中断触发后短暂开启，否则待机功耗失控；量程、ODR、中断唤醒</td></tr><tr><td data-label="#">8</td><td data-label="模块">温度</td><td data-label="型号 / 规格"><strong>NTC 10K B=3950</strong> + 分压电阻（10 kΩ 上拉至 3.3 V）</td><td data-label="接口"><strong>ADC</strong> 单通道</td><td data-label="关键信号与引脚角色">分压中点电压随温度变化</td><td data-label="在系统里的作用">体温趋势 / 环境温度，做心率温漂补偿</td><td data-label="软件关注点">12 bit ADC、多次采样取中值、查表换算、自热误差</td></tr><tr><td data-label="#">9</td><td data-label="模块">存储</td><td data-label="型号 / 规格"><strong>W25Q16DV 2 MB SPI NOR Flash</strong>（16 Mbit）</td><td data-label="接口"><strong>SPI</strong>（CS/CLK/MOSI/MISO）</td><td data-label="关键信号与引脚角色">4 线 SPI</td><td data-label="在系统里的作用">彩屏<strong>字库与 UI 资源</strong> + 历史数据 + OTA 备份镜像</td><td data-label="软件关注点">扇区擦除粒度、写均衡、掉电保护、分区规划</td></tr><tr><td data-label="#">10</td><td data-label="模块">振动</td><td data-label="型号 / 规格"><strong>0827 贴片振动马达 + AO3400A N 沟道 MOSFET</strong></td><td data-label="接口"><strong>GPIO → AO3400A 栅极</strong>（PWM 可调强度）</td><td data-label="关键信号与引脚角色">GPIO 高电平 → MOS 导通 → 马达通电</td><td data-label="在系统里的作用">消息、来电、闹钟、久坐的触觉提醒</td><td data-label="软件关注点"><strong>感性负载必须加续流二极管</strong>；启动电压阈值；振动时电压骤降要与低电检测联动</td></tr><tr><td data-label="#">11</td><td data-label="模块">电源</td><td data-label="型号 / 规格"><strong>250 mAh 锂聚合物电池</strong> + 充电管理 IC + 3.3 V LDO</td><td data-label="接口">VBUS 检测 / ADC</td><td data-label="关键信号与引脚角色">充电 IC 的 CHRG、STDBY 状态脚 → GPIO；电池分压 → ADC</td><td data-label="在系统里的作用">供电、充电状态识别、电量估算</td><td data-label="软件关注点">峰值电流校核（背光 + 马达 + 射频）、充电电流按 250 mAh 设（约 0.5C ≈ 125 mA）、低电阈值</td></tr><tr><td data-label="#">12</td><td data-label="模块">时钟</td><td data-label="型号 / 规格"><strong>扬兴 YST310S 32.768 kHz 贴片晶振</strong>（RTC）+ 主晶振</td><td data-label="接口">—</td><td data-label="关键信号与引脚角色">RTC 独立计数</td><td data-label="在系统里的作用">走时、定时唤醒、历史数据时间戳</td><td data-label="软件关注点">秒中断唤醒、时间同步校正、闹钟</td></tr><tr><td data-label="#">13</td><td data-label="模块">烧录/调试</td><td data-label="型号 / 规格">SWD / ISP 烧写 + 测试点</td><td data-label="接口">—</td><td data-label="关键信号与引脚角色">—</td><td data-label="在系统里的作用">开发调试、产测烧录</td><td data-label="软件关注点">产测模式入口、参数区保护</td></tr><tr><td data-label="#">14</td><td data-label="模块">结构件</td><td data-label="型号 / 规格">表带、后壳（传感器开窗）、<strong>触摸镜片</strong>、充电顶针</td><td data-label="接口">—</td><td data-label="关键信号与引脚角色">—</td><td data-label="在系统里的作用">佩戴、光学耦合、触摸贴合</td><td data-label="软件关注点">佩戴检测阈值、贴肤判断、触摸与镜片的耦合一致性</td></tr></tbody></table></div>
@@ -213,7 +285,22 @@
 <div class="table-wrap"><table><thead><tr><th>状态</th><th>屏幕</th><th>典型电流</th><th>进入条件</th><th>退出条件</th></tr></thead><tbody><tr><td data-label="状态">S0 开机自检</td><td data-label="屏幕">亮，显示 Logo</td><td data-label="典型电流">~20 mA</td><td data-label="进入条件">上电/复位/长按开机</td><td data-label="退出条件">自检通过 → S1；失败 → S6</td></tr><tr><td data-label="状态">S1 息屏待机</td><td data-label="屏幕">灭（背光断、面板 sleep、触摸低功耗）</td><td data-label="典型电流">0.12–0.28 mA</td><td data-label="进入条件">息屏超时 / 用户返回</td><td data-label="退出条件">按键、触摸、抬腕、消息、充电、定时唤醒</td></tr><tr><td data-label="状态">S2 亮屏交互</td><td data-label="屏幕">亮（背光主档）</td><td data-label="典型电流">15–22 mA</td><td data-label="进入条件">按键/触摸/抬腕/消息</td><td data-label="退出条件">无操作 5 s → S1；长按 → 关机</td></tr><tr><td data-label="状态">S3 运动模式</td><td data-label="屏幕">亮（背光低档）</td><td data-label="典型电流">12–16 mA</td><td data-label="进入条件">菜单进入</td><td data-label="退出条件">用户退出 / 低电 → S5</td></tr><tr><td data-label="状态">S4 充电</td><td data-label="屏幕">亮（充电动画）</td><td data-label="典型电流">由充电 IC 决定</td><td data-label="进入条件">检测到 VBUS</td><td data-label="退出条件">拔出 → 回原状态</td></tr><tr><td data-label="状态">S5 低电</td><td data-label="屏幕">亮（背光最低档）</td><td data-label="典型电流">最低</td><td data-label="进入条件">电量 &lt; 5%</td><td data-label="退出条件">充电 → S4；耗尽 → 关机</td></tr><tr><td data-label="状态">S6 异常/故障</td><td data-label="屏幕">显示故障码</td><td data-label="典型电流">—</td><td data-label="进入条件">自检失败、看门狗复位、传感器连续失效</td><td data-label="退出条件">复位恢复 / 进产测</td></tr></tbody></table></div>
 <blockquote><p>电流差异的主因只有一条：<strong>TFT 靠背光发光，亮屏就是&quot;开灯&quot;</strong>。只要背光亮着，不管画什么都在耗电 —— 这是彩屏方案续航难做的根本原因。</p></blockquote>
 <h3 id="3-2-迁移图">3.2 迁移图</h3>
-<div class="flowmap"><div class="flowmap-note">状态迁移（文字版，箭头表示触发条件）</div><div class="flowmap-row"><div class="flowmap-from">S0</div><div class="flowmap-arrows"><div class="flowmap-edge"><span class="flowmap-cond">自检通过</span><span class="flowmap-arrow">→</span><span class="flowmap-to">S1</span></div><div class="flowmap-edge"><span class="flowmap-cond">自检失败(屏/Flash/触摸/传感器)</span><span class="flowmap-arrow">→</span><span class="flowmap-to">S6</span></div></div></div><div class="flowmap-row"><div class="flowmap-from">S1</div><div class="flowmap-arrows"><div class="flowmap-edge"><span class="flowmap-cond">按键 / 触摸 / 抬腕 / 消息</span><span class="flowmap-arrow">→</span><span class="flowmap-to">S2</span></div><div class="flowmap-edge"><span class="flowmap-cond">插入充电(VBUS)</span><span class="flowmap-arrow">→</span><span class="flowmap-to">S4</span></div><div class="flowmap-edge"><span class="flowmap-cond">电量&lt;5%</span><span class="flowmap-arrow">→</span><span class="flowmap-to">S5</span></div></div></div><div class="flowmap-row"><div class="flowmap-from">S2</div><div class="flowmap-arrows"><div class="flowmap-edge"><span class="flowmap-cond">无操作5s / 返回</span><span class="flowmap-arrow">→</span><span class="flowmap-to">S1</span></div><div class="flowmap-edge"><span class="flowmap-cond">菜单进入运动</span><span class="flowmap-arrow">→</span><span class="flowmap-to">S3</span></div><div class="flowmap-edge"><span class="flowmap-cond">插入充电(VBUS)</span><span class="flowmap-arrow">→</span><span class="flowmap-to">S4</span></div><div class="flowmap-edge"><span class="flowmap-cond">电量&lt;5%</span><span class="flowmap-arrow">→</span><span class="flowmap-to">S5</span></div></div></div><div class="flowmap-row"><div class="flowmap-from">S3</div><div class="flowmap-arrows"><div class="flowmap-edge"><span class="flowmap-cond">退出运动</span><span class="flowmap-arrow">→</span><span class="flowmap-to">S2</span></div></div></div><div class="flowmap-row"><div class="flowmap-from">S4</div><div class="flowmap-arrows"><div class="flowmap-edge"><span class="flowmap-cond">拔出充电</span><span class="flowmap-arrow">→</span><span class="flowmap-to">S1</span></div></div></div><div class="flowmap-row"><div class="flowmap-from">S5</div><div class="flowmap-arrows"><div class="flowmap-edge"><span class="flowmap-cond">插入充电</span><span class="flowmap-arrow">→</span><span class="flowmap-to">S4</span></div><div class="flowmap-edge"><span class="flowmap-cond">电量耗尽关机</span><span class="flowmap-arrow">→</span><span class="flowmap-to">结束</span></div></div></div><div class="flowmap-row"><div class="flowmap-from">S6</div><div class="flowmap-arrows"><div class="flowmap-edge"><span class="flowmap-cond">复位/重新自检</span><span class="flowmap-arrow">→</span><span class="flowmap-to">S0</span></div></div></div></div>
+<div class="mermaid-wrap"><pre class="mermaid">stateDiagram-v2
+    [*] --&gt; S0
+    S0 --&gt; S1: 自检通过
+    S0 --&gt; S6: 自检失败(屏/Flash/触摸/传感器)
+    S1 --&gt; S2: 按键 / 触摸 / 抬腕 / 消息
+    S2 --&gt; S1: 无操作5s / 返回
+    S2 --&gt; S3: 菜单进入运动
+    S3 --&gt; S2: 退出运动
+    S1 --&gt; S4: 插入充电(VBUS)
+    S2 --&gt; S4: 插入充电(VBUS)
+    S4 --&gt; S1: 拔出充电
+    S1 --&gt; S5: 电量&lt;5%
+    S2 --&gt; S5: 电量&lt;5%
+    S5 --&gt; S4: 插入充电
+    S5 --&gt; [*]: 电量耗尽关机
+    S6 --&gt; S0: 复位/重新自检</pre></div>
 <h3 id="3-3-迁移的判定权">3.3 迁移的判定权</h3>
 <ul>
 <li><strong>谁能改状态</strong>：只有状态机模块能改，外设与蓝牙只上报事件（<code>EVT_KEY_SHORT</code>、<code>EVT_TOUCH_TAP</code>、<code>EVT_HR_READY</code>、<code>EVT_BLE_CONNECTED</code>），避免多处直接改状态导致状态错乱。</li>
@@ -939,8 +1026,37 @@
   </div>
 </footer>
 
+<script src="../assets/mermaid.min.js"></script>
 <script>
 (function () {
+  // ===== Mermaid 矢量框图 =====
+  if (window.mermaid) {
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'base',
+      securityLevel: 'loose',
+      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif',
+      themeVariables: {
+        fontSize: '13px',
+        lineColor: '#8c8c8c',
+        primaryTextColor: '#1a1a1a',
+        edgeLabelBackground: '#ffffff'
+      },
+      flowchart: {
+        curve: 'basis',
+        nodeSpacing: 38,
+        rankSpacing: 52,
+        padding: 12,
+        useMaxWidth: true,
+        htmlLabels: true
+      }
+    });
+    mermaid.run({ querySelector: 'pre.mermaid' }).catch(function (e) {
+      console.warn('mermaid render failed', e);
+    });
+  }
+
+  // ===== 目录收起/展开 =====
   var layout = document.getElementById('article-layout');
   var btn = document.getElementById('toc-toggle');
   var rail = document.getElementById('toc-rail');
@@ -970,6 +1086,7 @@
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); expand(); }
   });
 
+  // ===== 目录高亮 =====
   var links = Array.prototype.slice.call(document.querySelectorAll('#toc-list a'));
   if (!links.length) return;
   var targets = links.map(function (a) { return document.getElementById(a.getAttribute('data-target')); }).filter(Boolean);
